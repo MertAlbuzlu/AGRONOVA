@@ -1,11 +1,8 @@
-// Autonomous decision loop: SENSE (live data) -> COMPUTE (engine) -> DECIDE (Claude) -> GUARD (safety rules) -> ACT (autonomy level).
-import Anthropic from "@anthropic-ai/sdk";
-import { createMessage } from "./bridge";
+// Autonomous decision loop: SENSE (live data) -> COMPUTE (engine) -> DECIDE (Gemini) -> GUARD (safety rules) -> ACT (autonomy level).
+import { generate } from "./bridge";
 import type { Crop } from "../data/crops";
 import type { FertilizerPlan, IrrigationPlan, Soil, StageInfo, Suitability, YieldForecast } from "../engine/engine";
 import type { Current, Province } from "../services/live";
-
-export const MODEL = "claude-opus-5-5";
 
 export type DecisionType = "sulama" | "gübre" | "koruma" | "ürün" | "izleme";
 export interface Decision {
@@ -56,7 +53,7 @@ export function buildContext(p: Province, crop: Crop, now: Suitability, fut: Sui
   };
 }
 
-const SYSTEM = `Sen AGRI BRAIN'sin: Türkiye için otonom tarım karar ajanı.
+const SYSTEM = `Sen AGRI BRAIN'sin: Türkiye için otonom tarım karar ajanı. Yalnızca istenen JSON şemasında cevap ver.
 Sana bir ilin canlı hava verisi, 16 günlük tahmini, toprak verisi ve FAO-56 / FAO-33 standartlarıyla hesaplanmış sayılar JSON olarak verilecek.
 Görevin bu sayıları birlikte yorumlayıp çiftçi adına somut, tarihli kararlar vermek.
 
@@ -103,37 +100,20 @@ const SCHEMA = {
   },
 } as const;
 
-export const client = (apiKey: string) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-
-export function textOf(msg: Anthropic.Beta.BetaMessage) {
-  if (msg.stop_reason === "refusal") throw new Error("Model isteği reddetti.");
-  return msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+export async function decideWithAI(apiKey: string, ctx: Context): Promise<AgentOutput> {
+  const text = await generate(apiKey, { system: SYSTEM, messages: [{ role: "user", content: JSON.stringify(ctx) }], schema: SCHEMA as unknown as Record<string, unknown>, maxTokens: 16000 });
+  return JSON.parse(text) as AgentOutput;
 }
 
-export async function decideWithClaude(apiKey: string, ctx: Context): Promise<AgentOutput> {
-  const msg = await createMessage(apiKey, {
-    model: MODEL,
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
-    system: SYSTEM,
-    messages: [{ role: "user", content: JSON.stringify(ctx) }],
-  });
-  return JSON.parse(textOf(msg)) as AgentOutput;
-}
+export function askAgent(apiKey: string, ctx: Context, decision: AgentOutput, history: { role: "user" | "assistant"; content: string }[]): Promise<string> {
+  return generate(apiKey, {
+    system: `${SYSTEM}
 
-export async function askAgent(apiKey: string, ctx: Context, decision: AgentOutput, history: { role: "user" | "assistant"; content: string }[]): Promise<string> {
-  const msg = await createMessage(apiKey, {
-    model: MODEL,
-    max_tokens: 4000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "low" },
-    system: `${SYSTEM}\n\nŞimdi çiftçinin sorularını kısa ve somut yanıtla (en fazla 5 cümle). Veri ve verdiğin kararlar:\n${JSON.stringify({ ctx, decision })}`,
+Şimdi çiftçinin sorularını kısa ve somut yanıtla (en fazla 5 cümle). Veri ve verdiğin kararlar:
+${JSON.stringify({ ctx, decision })}`,
     messages: history,
+    maxTokens: 4000,
   });
-  return textOf(msg);
 }
 
 // Rule-based decider: same output shape, used when no API key is set or the API fails.

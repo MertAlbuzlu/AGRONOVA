@@ -1,12 +1,11 @@
 // In-app AI assistant: free chat about the map/province, and a step-by-step growing plan for one crop.
-// Claude answers from the app's own data; without an API key a rule-based plan is built from the same data.
+// Gemini answers from the app's own data; without an API key a rule-based plan is built from the same data.
 import { cropById } from "../data/crops";
 import { periodLabel } from "../domain/calendar";
 import type { ProductSuitability, ProvinceProfile } from "../domain/profile";
 import { WATER_LABEL } from "../domain/water";
 import { selfSufficiency, type AgriData } from "../engine/planting";
-import { MODEL, textOf } from "./agent";
-import { createMessage } from "./bridge";
+import { generate } from "./bridge";
 
 export const STAGES = ["Toprak hazırlığı", "Tohum / fide / fidan", "Ekim / dikim", "Gübreleme", "Sulama", "Bakım ve koruma", "Hasat", "Depolama ve satış"] as const;
 export type Stage = (typeof STAGES)[number];
@@ -15,7 +14,7 @@ export interface GrowPlan { urun: string; il: string; ozet: string; adimlar: Pla
 
 const fmt = (n: number) => Math.round(n).toLocaleString("tr-TR");
 
-// Facts the plan is built from, shared by Claude and the rule-based fallback.
+// Facts the plan is built from, shared by Gemini and the rule-based fallback.
 export function planFacts(data: AgriData, profile: ProvinceProfile, p: ProductSuitability) {
   const ss = selfSufficiency(data, p.crop);
   const engine = p.crop.engineId ? cropById(p.crop.engineId) : null;
@@ -75,12 +74,8 @@ const PLAN_SCHEMA = {
 };
 
 export async function aiPlan(apiKey: string, f: Facts): Promise<GrowPlan> {
-  const msg = await createMessage(apiKey, {
-    model: MODEL, max_tokens: 16000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-    output_config: { effort: "medium", format: { type: "json_schema", schema: PLAN_SCHEMA } },
-    system: PLAN_SYSTEM, messages: [{ role: "user", content: JSON.stringify(f) }],
-  });
-  const out = JSON.parse(textOf(msg)) as Omit<GrowPlan, "urun" | "il" | "kaynak">;
+  const text = await generate(apiKey, { system: PLAN_SYSTEM, messages: [{ role: "user", content: JSON.stringify(f) }], schema: PLAN_SCHEMA, maxTokens: 16000 });
+  const out = JSON.parse(text) as Omit<GrowPlan, "urun" | "il" | "kaynak">;
   return { ...out, urun: f.urun, il: f.il, kaynak: "yapay zekâ" };
 }
 
@@ -90,12 +85,9 @@ const CHAT_SYSTEM = `Sen AGRI BRAIN uygulamasına entegre tarım asistanısın. 
 Uygulamanın ekranda gösterdiği veriler (seçili il, ürün, harita katmanı, TÜİK üretimi, su dengesi, takvim) JSON olarak verilir; cevaplarını bunlara dayandır.
 Sade ve kısa yaz (en fazla 6 cümle veya kısa madde listesi). Bilmediğin sayı uydurma; gerekirse İl Tarım ve Orman Müdürlüğü'ne yönlendir.`;
 
-export async function aiChat(apiKey: string, context: unknown, history: ChatMessage[]): Promise<string> {
-  const msg = await createMessage(apiKey, {
-    model: MODEL, max_tokens: 4000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-    output_config: { effort: "low" },
-    system: `${CHAT_SYSTEM}\n\nEkrandaki veriler:\n${JSON.stringify(context)}`,
-    messages: history,
-  });
-  return textOf(msg);
+export function aiChat(apiKey: string, context: unknown, history: ChatMessage[]): Promise<string> {
+  return generate(apiKey, { system: `${CHAT_SYSTEM}
+
+Ekrandaki veriler:
+${JSON.stringify(context)}`, messages: history, maxTokens: 4000 });
 }

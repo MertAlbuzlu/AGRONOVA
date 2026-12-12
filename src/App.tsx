@@ -26,7 +26,7 @@ export default function App() {
   const [agri, setAgri] = useState<AgriData | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiTab, setAiTab] = useState<"plan" | "chat">("plan");
-  // Desktop: the main process holds the Claude credential; test it once at start.
+  // Desktop: the main process holds the Gemini API key; test it once at start.
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   useEffect(() => { desktopAI()?.test().then(setAiStatus); }, []);
   const aiKey = aiStatus?.connected ? DESKTOP_KEY : settings.apiKey;
@@ -121,7 +121,7 @@ export default function App() {
           <ProductPicker agri={agri} value={productSel} active={layer === "urun"} onPick={pickProduct} />
         </nav>
         <div className="top-right">
-          <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? "Claude bağlı" : "Claude bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
+          <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? "Gemini bağlı" : "Gemini bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
           {weather && <span className={`live ${weather.cached ? "cached" : ""}`} title="Open-Meteo">{weather.cached ? "Önbellek" : "Canlı"} · {new Date(weather.fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
           <button className="ghost" onClick={() => setSettingsOpen(true)} aria-label="Ayarlar">⚙️</button>
         </div>

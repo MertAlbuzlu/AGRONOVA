@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CROPS, cropById } from "../data/crops";
 import { forecastYield, planFertilizer, planIrrigation, rankCrops, stageOn, suitability, type IrrigationPlan, type Method } from "../engine/engine";
-import { askAgent, buildContext, decideWithClaude, decideWithRules, guard, type Context, type Decision, type Guarded } from "../ai/agent";
+import { askAgent, buildContext, decideWithAI, decideWithRules, guard, type Context, type Decision, type Guarded } from "../ai/agent";
 import { forecast, soil, weatherText, type Current, type Province } from "../services/live";
 import ForecastChart from "./ForecastChart";
 import LocalAgri from "./LocalAgri";
@@ -73,7 +73,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
       setStep(2);
       let out, mode: "ai" | "kural" = "kural";
       if (settings.apiKey) {
-        try { out = await decideWithClaude(settings.apiKey, ctx); mode = "ai"; }
+        try { out = await decideWithAI(settings.apiKey, ctx); mode = "ai"; }
         catch (e) { setError(`Yapay zekâ çağrısı başarısız, kural tabanlı motora geçildi: ${(e as Error).message}`); out = decideWithRules(ctx); }
       } else out = decideWithRules(ctx);
       setStep(3);
@@ -154,7 +154,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
             </select>
           </label>
         </div>
-        <p className="muted small">Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{settings.apiKey ? "Yapay zekâ (Claude)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
+        <p className="muted small">Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{settings.apiKey ? "Yapay zekâ (Gemini)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
         <button className="primary" onClick={run} disabled={running}>{running ? "Döngü çalışıyor…" : "Otonom döngüyü çalıştır"}</button>
 
         {step >= 0 && (
@@ -229,7 +229,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
                   <button disabled={asking || !q.trim()}>Sor</button>
                 </form>
               </>
-            ) : <p className="muted small">Soru sormak için ayarlardan Claude API anahtarı girin.</p>}
+            ) : <p className="muted small">Soru sormak için ⚙️ Ayarlar'dan Gemini bağlantısı kurun.</p>}
           </section>
 
           {log.length > 0 && (

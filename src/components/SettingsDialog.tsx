@@ -32,26 +32,33 @@ export default function SettingsDialog({ open, value, onClose, aiStatus, onAiSta
       <h2 id="set-title">Ayarlar</h2>
 
       <fieldset>
-        <legend>🤖 Yapay zekâ bağlantısı (Claude)</legend>
+        <legend>🤖 Yapay zekâ bağlantısı (Google Gemini)</legend>
         {desktop ? (
           <>
             <p className={`small conn ${aiStatus?.connected ? "ok" : "off"}`}>
-              {aiStatus == null ? "Kontrol ediliyor…" : aiStatus.connected ? `✓ Bağlı · ${aiStatus.source}` : `✕ Bağlı değil${aiStatus.error ? ` · ${aiStatus.error}` : ""}`}
+              {aiStatus == null ? "Kontrol ediliyor…" : aiStatus.connected ? `✓ Bağlı · ${aiStatus.model} · ${aiStatus.source}` : `✕ Bağlı değil${aiStatus.error ? ` · ${aiStatus.error}` : ""}`}
             </p>
-            <label className="small">Claude API anahtarı (bir kez girilir, bu bilgisayarda şifreli saklanır)
-              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="off" />
+            <label className="small">Gemini API anahtarı (bir kez girilir, bu bilgisayarda şifreli saklanır)
+              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="AIza…" autoComplete="off" />
             </label>
+            {aiStatus?.connected && aiStatus.models && aiStatus.models.length > 1 && (
+              <label className="small">Model
+                <select value={aiStatus.model ?? ""} disabled={busy} onChange={(e) => run(() => desktop.setModel(e.target.value))}>
+                  {aiStatus.models.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </label>
+            )}
             <div className="row">
               <button className="primary" disabled={busy || !key.trim()} onClick={() => run(() => desktop.setKey(key))}>{busy ? "Bağlanıyor…" : "Kaydet ve bağlan"}</button>
               <button disabled={busy} onClick={() => run(() => desktop.test())}>Bağlantıyı test et</button>
               {aiStatus?.source === "kayıtlı anahtar" && <button className="ghost" disabled={busy} onClick={() => run(() => desktop.clearKey())}>Anahtarı sil</button>}
             </div>
-            <p className="small muted">Anahtar yerine bu bilgisayarda <code>ant auth login</code> ile Anthropic hesabına giriş yapılmışsa uygulama onu kendisi kullanır. Kullanım Anthropic Console hesabına faturalanır.</p>
+            <p className="small muted">Anahtarı Google AI Studio'dan alın (aistudio.google.com → Get API key). Alternatif: <code>GEMINI_API_KEY</code> ortam değişkeni. Ücretsiz katmanın günlük kotası vardır.</p>
           </>
         ) : (
           <>
-            <label className="small">Claude API anahtarı (tarayıcı modu: yalnızca bu sekmede tutulur)
-              <input type="password" value={s.apiKey} onChange={(e) => setS({ ...s, apiKey: e.target.value })} placeholder="sk-ant-…" autoComplete="off" />
+            <label className="small">Gemini API anahtarı (tarayıcı modu: yalnızca bu sekmede tutulur)
+              <input type="password" value={s.apiKey} onChange={(e) => setS({ ...s, apiKey: e.target.value })} placeholder="AIza…" autoComplete="off" />
             </label>
           </>
         )}

@@ -1,9 +1,8 @@
-// Where Claude calls go: the desktop app's main process when present (credential stays there),
-// otherwise the browser SDK with the key from Settings (development in the browser).
-import type Anthropic from "@anthropic-ai/sdk";
-import { client } from "./agent";
+// Where AI calls go: the desktop app's main process when present (API key and model choice stay there),
+// otherwise straight to the Gemini REST API with the key from Settings (development in the browser).
+import { buildBody, GEMINI_BASE, PREFERRED_MODELS, readText, type GenRequest } from "./gemini";
 
-export interface AiStatus { connected: boolean; source: string | null; error: string | null }
+export interface AiStatus { connected: boolean; source: string | null; error: string | null; model?: string | null; models?: string[] }
 
 declare global {
   interface Window {
@@ -11,7 +10,8 @@ declare global {
       test(): Promise<AiStatus>;
       setKey(key: string): Promise<AiStatus>;
       clearKey(): Promise<AiStatus>;
-      create(params: unknown): Promise<unknown>;
+      setModel(model: string): Promise<AiStatus>;
+      generate(body: unknown): Promise<unknown>;
     };
   }
 }
@@ -21,11 +21,17 @@ export const desktopAI = () => (typeof window !== "undefined" ? window.agriAI ??
 // Stand-in "key" meaning "use the desktop connection"; never sent anywhere.
 export const DESKTOP_KEY = "desktop-bridge";
 
-export async function createMessage(apiKey: string, params: Anthropic.Beta.MessageCreateParamsNonStreaming): Promise<Anthropic.Beta.BetaMessage> {
+export async function generate(apiKey: string, req: GenRequest): Promise<string> {
+  const body = buildBody(req);
   const d = desktopAI();
   if (d) {
-    try { return (await d.create(params)) as Anthropic.Beta.BetaMessage; }
+    try { return readText((await d.generate(body)) as Parameters<typeof readText>[0], !!req.schema); }
     catch (e) { throw new Error((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); } // drop Electron's IPC prefix
   }
-  return client(apiKey).beta.messages.create(params);
+  const res = await fetch(`${GEMINI_BASE}/models/${PREFERRED_MODELS[0]}:generateContent`, {
+    method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": apiKey }, body: JSON.stringify(body),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.error?.message ?? `Gemini HTTP ${res.status}`);
+  return readText(json, !!req.schema);
 }

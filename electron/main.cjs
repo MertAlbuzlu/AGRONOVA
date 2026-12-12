@@ -3,7 +3,7 @@
 const { app, BrowserWindow, Menu, net, protocol, shell } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const claude = require("./claude.cjs");
+const ai = require("./gemini.cjs");
 
 const DIST = path.join(__dirname, "..", "dist");
 // Only the app's own files plus the live data / AI services it calls.
@@ -12,7 +12,7 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'", // Leaflet and React set inline styles
   "img-src 'self' data: https://server.arcgisonline.com", // Esri relief / imagery base map tiles
-  "connect-src 'self' https://api.open-meteo.com https://rest.isric.org", // Claude is called from the main process
+  "connect-src 'self' https://api.open-meteo.com https://rest.isric.org", // Gemini is called from the main process
 ].join("; ");
 
 protocol.registerSchemesAsPrivileged([
@@ -88,7 +88,7 @@ app.whenReady().then(() => {
     });
   });
   Menu.setApplicationMenu(null);
-  claude.register();
+  ai.register();
   createWindow();
   app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });
