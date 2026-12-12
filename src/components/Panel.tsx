@@ -4,6 +4,7 @@ import { forecastYield, planFertilizer, planIrrigation, rankCrops, stageOn, suit
 import { askAgent, buildContext, decideWithAI, decideWithRules, guard, type Context, type Decision, type Guarded } from "../ai/agent";
 import { forecast, soil, weatherText, type Current, type Province } from "../services/live";
 import ForecastChart from "./ForecastChart";
+import ChatThread, { nowTime, type ThreadMessage } from "./ChatThread";
 import LocalAgri from "./LocalAgri";
 import { ProductSidebar } from "./ProductViews";
 import type { ProvinceProfile } from "../domain/profile";
@@ -34,8 +35,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
   const [result, setResult] = useState<{ ctx: Context; plan: IrrigationPlan; out: Guarded; fetchedAt: string; cached: boolean } | null>(null);
   const [status, setStatus] = useState<Status[]>([]);
   const [log, setLog] = useState<LogEntry[]>([]);
-  const [chat, setChat] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
-  const [q, setQ] = useState("");
+  const [chat, setChat] = useState<ThreadMessage[]>([]);
   const [asking, setAsking] = useState(false);
 
   useEffect(() => { setCropId(rankedNow[0].crop.id); setResult(null); setStep(-1); setChat([]); setLog([]); }, [province.id]);
@@ -96,13 +96,13 @@ export default function Panel({ province, current, settings, agri, profile, prod
     addLog(`${s === "uygulandı" ? "Onaylandı" : "Reddedildi"}: ${result!.out.kararlar[i].baslik}`);
   }
 
-  async function ask(e: React.FormEvent) {
-    e.preventDefault();
-    if (!q.trim() || !result || !settings.apiKey) return;
-    const h = [...chat, { role: "user" as const, content: q.trim() }];
-    setChat(h); setQ(""); setAsking(true);
-    try { setChat([...h, { role: "assistant", content: await askAgent(settings.apiKey, result.ctx, result.out, h) }]); }
-    catch (err) { setChat([...h, { role: "assistant", content: `Hata: ${(err as Error).message}` }]); }
+  async function ask(text: string) {
+    if (!result || !settings.apiKey) return;
+    const h: ThreadMessage[] = [...chat, { role: "user", content: text, time: nowTime() }];
+    setChat(h); setAsking(true);
+    const history = h.filter((m) => !m.error).map(({ role, content }) => ({ role, content }));
+    try { setChat([...h, { role: "assistant", content: await askAgent(settings.apiKey, result.ctx, result.out, history), time: nowTime() }]); }
+    catch (err) { setChat([...h, { role: "assistant", content: `Cevap alınamadı: ${(err as Error).message}`, time: nowTime(), error: true }]); }
     setAsking(false);
   }
 
@@ -219,16 +219,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
           <section className="card">
             <h3>AGRI BRAIN'e sor</h3>
             {settings.apiKey ? (
-              <>
-                <div className="chat" aria-live="polite">
-                  {chat.map((m, i) => <p key={i} className={`msg ${m.role}`}>{m.content}</p>)}
-                  {asking && <p className="msg assistant muted">Düşünüyor…</p>}
-                </div>
-                <form onSubmit={ask} className="row">
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ör. Neden bu hafta gübre yok?" aria-label="Soru" />
-                  <button disabled={asking || !q.trim()}>Sor</button>
-                </form>
-              </>
+              <ChatThread className="panel-thread" messages={chat} busy={asking} onSend={ask} placeholder="Ör. Neden bu hafta gübre yok?" />
             ) : <p className="muted small">Soru sormak için ⚙️ Ayarlar'dan Gemini bağlantısı kurun.</p>}
           </section>
 

@@ -36,13 +36,14 @@ function errText(status, json) {
   if (reason === "API_KEY_INVALID" || /API key not valid/i.test(m)) return "Anahtar geçersiz";
   if (status === 429) return "Gemini kota sınırı aşıldı, biraz sonra tekrar deneyin";
   if (status === 403) return "Bu anahtarın Gemini API erişimi yok";
+  if (status === 503 || /high demand|overloaded|UNAVAILABLE/i.test(m)) return "Gemini şu an çok yoğun, birkaç saniye sonra tekrar deneyin";
   return m;
 }
 
 async function call(url, key, init = {}) {
   const res = await fetch(url, { ...init, headers: { "content-type": "application/json", "x-goog-api-key": key, ...(init.headers ?? {}) }, signal: AbortSignal.timeout(120000) });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(errText(res.status, json));
+  if (!res.ok) throw Object.assign(new Error(errText(res.status, json)), { status: res.status });
   return json;
 }
 
@@ -90,7 +91,18 @@ function register() {
     if (!state.model) { const t = await test(); if (!t.connected) throw new Error(t.error); }
     const clean = Object.fromEntries(Object.entries(body ?? {}).filter(([k]) => ALLOWED_BODY.includes(k)));
     clean.generationConfig = { ...(clean.generationConfig ?? {}), maxOutputTokens: Math.min(Number(clean.generationConfig?.maxOutputTokens) || 4000, 16000) };
-    return call(`${BASE}/models/${state.model}:generateContent`, c.key, { method: "POST", body: JSON.stringify(clean) });
+    // Google's busy errors (503, sometimes 500) are temporary: retry the chosen model once, then try the other preferred models.
+    const order = [state.model, state.model, ...PREFERRED.filter((m) => m !== state.model && state.models.includes(m))];
+    let last;
+    for (const [i, model] of order.entries()) {
+      try { return await call(`${BASE}/models/${model}:generateContent`, c.key, { method: "POST", body: JSON.stringify(clean) }); }
+      catch (e) {
+        last = e;
+        if (e.status !== 503 && e.status !== 500) throw e;
+        await new Promise((r) => setTimeout(r, i === 0 ? 1500 : 500));
+      }
+    }
+    throw last;
   });
 }
 

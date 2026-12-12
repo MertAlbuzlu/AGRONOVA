@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { aiChat, aiPlan, planFacts, rulePlan, type ChatMessage, type GrowPlan } from "../ai/assistant";
 import type { ProvinceProfile } from "../domain/profile";
 import type { AgriData } from "../engine/planting";
+import ChatThread, { nowTime, type ThreadMessage } from "./ChatThread";
 
 interface Props {
   open: boolean;
@@ -24,8 +25,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
   const [plan, setPlan] = useState<GrowPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [chat, setChat] = useState<ChatMessage[]>([]);
-  const [q, setQ] = useState("");
+  const [chat, setChat] = useState<ThreadMessage[]>([]);
 
   useEffect(() => { if (product) setCropKey(product); }, [product]);
   useEffect(() => { setPlan(null); setErr(null); }, [cropKey, profile?.ilId]);
@@ -44,15 +44,15 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
     setBusy(false);
   }
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    if (!q.trim()) return;
-    const h: ChatMessage[] = [...chat, { role: "user", content: q.trim() }];
-    setChat(h); setQ("");
-    if (!apiKey) { setChat([...h, { role: "assistant", content: "Sohbet için yapay zekâ bağlantısı gerekiyor: ⚙️ Ayarlar > Yapay zekâ bağlantısı. Bağlantı olmadan da 'Yetiştirme planı' sekmesi çalışır." }]); return; }
+  // Replies (and errors) come back as ordinary messages in the thread, under your question.
+  async function send(text: string) {
+    const h: ThreadMessage[] = [...chat, { role: "user", content: text, time: nowTime() }];
+    setChat(h);
+    if (!apiKey) { setChat([...h, { role: "assistant", content: "Sohbet için yapay zekâ bağlantısı gerekiyor: ⚙️ Ayarlar > Yapay zekâ bağlantısı. Bağlantı olmadan da 'Yetiştirme planı' sekmesi çalışır.", time: nowTime(), error: true }]); return; }
     setBusy(true);
-    try { setChat([...h, { role: "assistant", content: await aiChat(apiKey, context, h) }]); }
-    catch (e2) { setChat([...h, { role: "assistant", content: `Hata: ${(e2 as Error).message}` }]); }
+    const history: ChatMessage[] = h.filter((m) => !m.error).map(({ role, content }) => ({ role, content }));
+    try { setChat([...h, { role: "assistant", content: await aiChat(apiKey, context, history), time: nowTime() }]); }
+    catch (e2) { setChat([...h, { role: "assistant", content: `Cevap alınamadı: ${(e2 as Error).message}`, time: nowTime(), error: true }]); }
     setBusy(false);
   }
 
@@ -101,17 +101,8 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
           )}
         </div>
       ) : (
-        <div className="as-body chatbox">
-          <div className="chat" aria-live="polite">
-            {chat.length === 0 && <p className="small muted">Örnek: "Giresun'da fındık bahçesi kurmak için ne yapmalıyım?", "Bu ilde ithalatı azaltacak hangi ürünü ekebilirim?"</p>}
-            {chat.map((m, i) => <p key={i} className={`msg ${m.role}`}>{m.content}</p>)}
-            {busy && <p className="msg assistant muted">Düşünüyor…</p>}
-          </div>
-          <form onSubmit={send} className="row">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sorunuzu yazın" aria-label="Soru" />
-            <button className="primary" disabled={busy || !q.trim()}>Gönder</button>
-          </form>
-        </div>
+        <ChatThread className="as-thread" messages={chat} busy={busy} onSend={send} placeholder="Sorunuzu yazın…"
+          empty={<>Merhaba! Ekrandaki il ve ürünlere göre cevap veririm. Örnek: "Giresun'da fındık bahçesi kurmak için ne yapmalıyım?"</>} />
       )}
     </aside>
   );
