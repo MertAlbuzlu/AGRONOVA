@@ -10,9 +10,10 @@
 
 ## Çözüm
 
-1. **Canlı Türkiye ısı haritası:** 81 ilin anlık sıcaklık, hissedilen sıcaklık ve nem verisi, su dengesi (yağış − buharlaşma) ve 2050'ye kadar beklenen ısınma katmanları.
-2. **İklime uygun ürünler:** Her il için 16 ürünün bugünkü ve 2050'deki iklim uygunluğu.
-3. **AGRI BRAIN otonom karar döngüsü:**
+1. **Bu ilde ne yetişiyor? (gerçek veri):** TÜİK il bazında bitkisel üretim istatistiklerinden (2023–2024 ortalaması, 204 ürün) her ilin en çok ürettiği ve Türkiye'de öne çıktığı ürünler. Örnek: Giresun → fındık (Türkiye'nin %12'si), Rize → çay (%67), Şanlıurfa → kırmızı mercimek, pamuk, Antep fıstığı (her biri ~%42).
+2. **Şimdi ne ekilir?** Seçilen ay için ekim/dikim önerileri: ilde gerçek üretim + ekim takvimi (ılıman/orta/sert kış) + **Türkiye'nin ithalat açığı** (TÜİK denge tabloları: soya %4, ayçiçeği %67, badem %72, pirinç %77, mısır %85 kendine yeterlilik) + 2050 iklim riski. Amaç: çiftçiyi kalkındırmak ve dışarıdan alımı azaltmak.
+3. **Canlı Türkiye ısı haritası:** 81 ilin anlık sıcaklık, hissedilen sıcaklık ve nem verisi, su dengesi (yağış − buharlaşma) ve 2050'ye kadar beklenen ısınma katmanları.
+4. **AGRI BRAIN otonom karar döngüsü:**
 
 | Adım | Ne yapar |
 |---|---|
@@ -30,6 +31,9 @@
 
 | Veri | Kaynak | Nasıl |
 |---|---|---|
+| İl bazında bitkisel üretim (204 ürün, ton) | [TÜİK MEDAS](https://biruni.tuik.gov.tr/medas/) Bitkisel Üretim İstatistikleri, 2023–2024 | `scripts/raw/` + `npm run agri` |
+| Kendine yeterlilik (%) ve ithalat (ton) | TÜİK MEDAS Bitkisel Ürün Denge Tabloları, 2023–2024 | `scripts/raw/` + `npm run agri` |
+| Ekim takvimi | Genel Türkiye tarla/bahçe takvimi (Tarım ve Orman Bakanlığı / TAGEM rehberleri), 3 kış tipi | `src/data/catalog.ts` |
 | Anlık hava (81 il), 16 günlük tahmin, ET₀, toprak nemi | [Open-Meteo Forecast API](https://open-meteo.com/) | Canlı, tarayıcıdan |
 | İklim normalleri 2022–2025 (günlük sıcaklık, yağış; ET₀ FAO-56 Hargreaves ile) | [NASA POWER](https://power.larc.nasa.gov/) | `npm run data` ile üretilir |
 | 2050 iklim projeksiyonu | [Dünya Bankası İklim Portalı](https://climateknowledgeportal.worldbank.org/) CMIP6 çok-model medyanı, SSP2-4.5, 2040–2059 ile 1995–2014 arasındaki aylık fark (delta yöntemi) | `npm run data` ile üretilir |
@@ -97,4 +101,6 @@ Teknolojiler: Electron (Windows masaüstü), React, TypeScript, Vite, Leaflet, A
 
 - Verim tahmini Türkiye ortalama verimine ve FAO-33 formülüne dayanır, il bazında kalibre edilmemiştir.
 - İklim uygunluğu yıllık iklim normallerinden basitleştirilmiş bir modeldir (ECOCROP yaklaşımı).
-- İl düzeyinde tek bir nokta (il merkezinin coğrafi orta noktası) kullanılır, tarla düzeyinde değildir.
+- İklim ve canlı hava il merkezinin koordinatından alınır (Open-Meteo yer arama, PPLA). NASA POWER hücresi il merkezinden 600 m'den fazla yüksekse sıcaklıklar 3 °C/km ile düzeltilir (Rize, Artvin, Mersin vb.; MGM normallerine göre ayarlandı).
+- Ekim takvimi ilçe düzeyinde değil, üç kış tipine göredir; yerel teyit gerekir.
+- TÜİK'te üretimi olan bir ürün için iklim uygunluğu TÜİK kanıtıyla yükseltilir; basit iklim modeli yalnızca 2050 değişimini ve "yeni fırsat" kontrolünü yapar.

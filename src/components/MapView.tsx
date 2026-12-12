@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { rankCrops } from "../engine/engine";
+import { specialties, type AgriData } from "../engine/planting";
 import { weatherText, type Current, type Province } from "../services/live";
 
 export type LayerId = "temp" | "feels" | "humidity" | "water" | "warming";
@@ -26,13 +26,13 @@ export function colorFor(layer: LayerId, v: number | null) {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-interface Props { provinces: Province[]; current: Current[] | null; layer: LayerId; selected: number | null; onSelect: (id: number) => void }
+interface Props { provinces: Province[]; agri: AgriData | null; current: Current[] | null; layer: LayerId; selected: number | null; onSelect: (id: number) => void }
 
-export default function MapView({ provinces, current, layer, selected, onSelect }: Props) {
+export default function MapView({ provinces, agri, current, layer, selected, onSelect }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const geo = useRef<L.GeoJSON | null>(null);
-  const props = useRef({ provinces, current, layer, selected, onSelect });
-  props.current = { provinces, current, layer, selected, onSelect };
+  const props = useRef({ provinces, agri, current, layer, selected, onSelect });
+  props.current = { provinces, agri, current, layer, selected, onSelect };
 
   const style = (id: number): L.PathOptions => {
     const { provinces: ps, current: cs, layer: ly, selected: sel } = props.current;
@@ -41,14 +41,14 @@ export default function MapView({ provinces, current, layer, selected, onSelect 
   };
 
   const tooltip = (id: number) => {
-    const { provinces: ps, current: cs } = props.current;
+    const { provinces: ps, current: cs, agri: ag } = props.current;
     const p = ps[id], c = cs?.[id];
-    const top = !p.climate ? "<span class=\"muted\">İklim verisi hazırlanıyor…</span>" : rankCrops(p.climate.now).slice(0, 3).map((s) => `${s.crop.icon} ${s.crop.name} <b>${s.score}</b>`).join("<br>");
+    const top = !ag ? "<span class=\"muted\">Tarım verisi yükleniyor…</span>" : specialties(ag, p.name, 3).map((s) => `${esc(s.name)} <b>%${s.share.toFixed(1)}</b>`).join("<br>");
     const w = c
       ? `<div class="tt-row"><b>${c.temp.toFixed(1)}°C</b> · ${weatherText(c.code)}</div>
          <div class="tt-grid"><span>Hissedilen</span><b>${c.feels.toFixed(1)}°C</b><span>Nem</span><b>%${c.humidity}</b><span>Rüzgâr</span><b>${c.wind} km/s</b><span>Yağış</span><b>${c.precip} mm</b></div>`
       : `<div class="tt-row">Hava verisi yükleniyor…</div>`;
-    return `<div class="tt"><div class="tt-title">${esc(p.name)}</div>${w}<div class="tt-sub">İklimine en uygun ürünler</div>${top}<div class="tt-hint">Detay ve yapay zekâ kararı için tıklayın</div></div>`;
+    return `<div class="tt"><div class="tt-title">${esc(p.name)}</div>${w}<div class="tt-sub">Öne çıkan ürünler (Türkiye payı, TÜİK)</div>${top}<div class="tt-hint">Detay ve yapay zekâ kararı için tıklayın</div></div>`;
   };
 
   useEffect(() => {

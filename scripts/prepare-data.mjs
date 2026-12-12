@@ -110,16 +110,42 @@ async function climateFor(p) {
     `https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX,T2M_MIN,PRECTOTCORR&community=AG&longitude=${p.lon}&latitude=${p.lat}&start=20220101&end=20251231&format=JSON`
   );
   const P = j.properties.parameter;
+  // NASA POWER cells are ~50 km wide. Where a cell's mean elevation is far above the coastal capital
+  // (e.g. Rize: cell 936 m, city 63 m) shift temperatures toward the capital (empirical 3 °C/km); elsewhere the
+  // cell already matches long-term station normals (checked against MGM 1991-2020), so leave it.
+  const cellElev = j.geometry.coordinates[2];
+  const gap = p.elev != null && cellElev != null ? cellElev - p.elev : 0;
+  const dT = gap > 600 ? 0.003 * gap : 0; // 3 °C/km: calibrated so Rize and Mersin land near MGM normals
+  p.cellElev = Math.round(cellElev);
   const days = Object.keys(P.T2M_MAX).flatMap((k) => {
     const tx = P.T2M_MAX[k], tn = P.T2M_MIN[k], pr = P.PRECTOTCORR[k];
     if (tx <= -999 || tn <= -999 || pr <= -999) return []; // NASA POWER fill value
     const date = new Date(Date.UTC(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6, 8)));
     const doy = Math.floor((date - Date.UTC(date.getUTCFullYear(), 0, 0)) / 86400000);
-    return [{ month: date.getUTCMonth(), doy, tx, tn, p: pr }];
+    return [{ month: date.getUTCMonth(), doy, tx: tx + dT, tn: tn + dT, p: pr }];
   });
   const future = days.map((d) => ({ ...d, tx: d.tx + delta[d.month].dx, tn: d.tn + delta[d.month].dn, p: d.p * delta[d.month].pr }));
   return { now: summarize(days, p.lat, YEARS), y2050: summarize(future, p.lat, YEARS) };
 }
+
+// Climate and live weather use the provincial capital (il merkezi): farming happens in the lowlands
+// and coast, while the polygon centroid of e.g. Giresun or Rize falls in the mountains.
+const norm = (s) => s.replace(/ İli$/, "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
+const ALIAS = { Kocaeli: "İzmit", Sakarya: "Adapazarı", Hatay: "Antakya" };
+async function capitalOf(p) {
+  for (const q of [ALIAS[p.name], p.name].filter(Boolean)) {
+    const j = await getJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=tr&countryCode=TR`);
+    const hit = (j.results ?? []).find((r) => ["PPLA", "PPLC"].includes(r.feature_code) && norm(r.admin1 ?? "") === norm(p.name));
+    if (hit) return [r(hit.latitude), r(hit.longitude), hit.elevation ?? null];
+  }
+  console.warn("no capital for", p.name, "- using centroid");
+  return [p.lat, p.lon, null];
+}
+for (const p of provinces) {
+  [p.cLat, p.cLon] = [p.lat, p.lon]; // keep centroid
+  [p.lat, p.lon, p.elev] = await capitalOf(p);
+}
+console.log("capitals ok");
 
 const climate = {};
 const queue = [...provinces];

@@ -4,6 +4,8 @@ import { forecastYield, planFertilizer, planIrrigation, rankCrops, stageOn, suit
 import { askAgent, buildContext, decideWithClaude, decideWithRules, guard, type Context, type Decision, type Guarded } from "../ai/agent";
 import { forecast, soil, weatherText, type Current, type Province } from "../services/live";
 import ForecastChart from "./ForecastChart";
+import LocalAgri from "./LocalAgri";
+import { localShare, recommend, topByTon, type AgriData } from "../engine/planting";
 import type { Settings } from "./SettingsDialog";
 
 const STEPS = ["Algıla", "Hesapla", "Karar ver", "Denetle", "Uygula"] as const;
@@ -20,7 +22,7 @@ interface LogEntry { time: string; text: string }
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) : "—");
 const TYPE_ICON: Record<Decision["tur"], string> = { sulama: "💧", gübre: "🧪", koruma: "🛡️", ürün: "🌱", izleme: "👁️" };
 
-export default function Panel({ province, current, settings, onClose }: { province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; onClose: () => void }) {
+export default function Panel({ province, current, settings, agri, onClose }: { province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; onClose: () => void }) {
   const rankedNow = useMemo(() => rankCrops(province.climate.now), [province]);
   const rankedFut = useMemo(() => rankCrops(province.climate.y2050), [province]);
   const [cropId, setCropId] = useState(rankedNow[0].crop.id);
@@ -47,10 +49,25 @@ export default function Panel({ province, current, settings, onClose }: { provin
       setStep(1);
       const st = stageOn(crop, new Date());
       const now = suitability(crop, province.climate.now), fut = suitability(crop, province.climate.y2050);
+      // Real production beats the simplified climate model: if TÜİK shows the crop is grown here,
+      // lift today's suitability and keep only the model's 2050 change on top of it.
+      const local = agri ? localShare(agri, province.name, crop.id) : 0;
+      const evidence = local >= 1 ? 85 : local > 0 ? 70 : 0;
+      if (evidence > now.score) {
+        const delta = fut.score - now.score;
+        now.score = evidence;
+        now.limits = now.limits.filter((l) => l.includes("sulama"));
+        fut.score = Math.max(0, Math.min(100, evidence + delta));
+      }
       const plan = planIrrigation(crop, sl, fc.data.days, fc.data.soilMoisture, method);
       const y = forecastYield(crop, now.score, plan);
       const f = planFertilizer(crop, sl, y.withPlan, fc.data.days, st);
-      const ctx = buildContext(province, crop, now, fut, { now: rankedNow, fut: rankedFut }, st, current, sl, plan, y, f, method);
+      const month = new Date().getMonth() + 1;
+      const extra = agri ? {
+        ilUretimi: topByTon(agri, province.name, 8).map((c) => ({ urun: c.name, ton: Math.round(c.ton), turkiyePayi: +c.share.toFixed(1) })),
+        ekimOnerileri: recommend(agri, province.name, province.climate.now, province.climate.y2050, month).slice(0, 8).map((r) => ({ urun: r.crop.name, zaman: r.when, etiketler: r.tags, yeterlilik: r.selfPercent == null ? null : Math.round(r.selfPercent) })),
+      } : {};
+      const ctx = buildContext(province, crop, now, fut, { now: rankedNow, fut: rankedFut }, st, current, sl, plan, y, f, method, extra);
       setStep(2);
       let out, mode: "ai" | "kural" = "kural";
       if (settings.apiKey) {
@@ -101,6 +118,11 @@ export default function Panel({ province, current, settings, onClose }: { provin
         <button className="icon-btn" onClick={onClose} aria-label="Paneli kapat">✕</button>
       </header>
 
+      {agri ? (
+        <LocalAgri agri={agri} province={province.name} climate={province.climate} selected={cropId}
+          onPick={(id) => { setCropId(id); document.getElementById("agri-brain")?.scrollIntoView({ behavior: "smooth" }); }} />
+      ) : <p className="muted small">TÜİK üretim verisi yükleniyor…</p>}
+
       <section className="card">
         <h3>İklim profili <span className="muted small">(NASA POWER 2022–2025 → CMIP6 SSP2-4.5, 2040–2059)</span></h3>
         <div className="climate-grid">
@@ -110,28 +132,8 @@ export default function Panel({ province, current, settings, onClose }: { provin
         </div>
       </section>
 
-      <section className="card">
-        <h3>İklimine uygun ürünler</h3>
-        <p className="muted small">Bugün ve 2050 iklim projeksiyonuna göre uygunluk puanı. Ürüne tıklayınca AGRI BRAIN o ürün için karar verir.</p>
-        <ul className="crop-list">
-          {rankedNow.slice(0, 8).map((s) => {
-            const f = rankedFut.find((x) => x.crop.id === s.crop.id)!.score;
-            const d = f - s.score;
-            return (
-              <li key={s.crop.id}>
-                <button className={`crop-row ${cropId === s.crop.id ? "active" : ""}`} onClick={() => setCropId(s.crop.id)} title={s.limits.join(", ") || "Sınırlayıcı faktör yok"}>
-                  <span className="crop-name">{s.crop.icon} {s.crop.name}{s.needsIrrigation && <span className="tag">sulu</span>}</span>
-                  <span className="bar"><span style={{ width: `${s.score}%` }} /></span>
-                  <b>{s.score}</b>
-                  <span className={`trend ${d <= -10 ? "down" : d >= 10 ? "up" : ""}`}>{d > 0 ? "▲" : d < 0 ? "▼" : "•"} {f}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
 
-      <section className="card brain">
+      <section className="card brain" id="agri-brain">
         <h3>🧠 AGRI BRAIN · otonom karar döngüsü</h3>
         <div className="row">
           <label>Ürün

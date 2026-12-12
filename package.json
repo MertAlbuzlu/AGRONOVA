@@ -11,7 +11,8 @@
     "test": "vitest run",
     "data": "node scripts/prepare-data.mjs",
     "app": "vite build && electron .",
-    "dist:win": "vite build && electron-builder --win"
+    "dist:win": "vite build && electron-builder --win",
+    "agri": "node scripts/build-agri-data.mjs"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.23",

@@ -25,6 +25,8 @@ export async function loadProvinces(): Promise<{ provinces: Province[]; source: 
   return res.json();
 }
 
+export const loadAgri = (): Promise<import("../engine/planting").AgriData> => fetch(`${import.meta.env.BASE_URL}data/agri.json`).then((r) => r.json());
+
 export function currentWeather(ps: Province[]) {
   const lat = ps.map((p) => p.lat).join(","), lon = ps.map((p) => p.lon).join(",");
   return cachedFetch<Current[]>(

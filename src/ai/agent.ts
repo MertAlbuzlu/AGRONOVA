@@ -33,9 +33,11 @@ export interface Context {
   sulama: { netMm: number; brutMm: number; geleneksel: number; tasarrufM3Ha: number; yontem: string; verim: number };
   verim: YieldForecast;
   gubre: FertilizerPlan;
+  ilUretimi?: { urun: string; ton: number; turkiyePayi: number }[]; // TÜİK 2023-24
+  ekimOnerileri?: { urun: string; zaman: string; etiketler: string[]; yeterlilik: number | null }[];
 }
 
-export function buildContext(p: Province, crop: Crop, now: Suitability, fut: Suitability, ranked: { now: Suitability[]; fut: Suitability[] }, st: StageInfo, cur: Current | null, soil: Soil, plan: IrrigationPlan, y: YieldForecast, f: FertilizerPlan, method: string): Context {
+export function buildContext(p: Province, crop: Crop, now: Suitability, fut: Suitability, ranked: { now: Suitability[]; fut: Suitability[] }, st: StageInfo, cur: Current | null, soil: Soil, plan: IrrigationPlan, y: YieldForecast, f: FertilizerPlan, method: string, extra: Pick<Context, "ilUretimi" | "ekimOnerileri"> = {}): Context {
   const futScore = (id: string) => ranked.fut.find((s) => s.crop.id === id)?.score ?? 0;
   return {
     il: p.name,
@@ -49,6 +51,7 @@ export function buildContext(p: Province, crop: Crop, now: Suitability, fut: Sui
     sulama: { netMm: plan.totalNet, brutMm: plan.totalGross, geleneksel: plan.traditionalGross, tasarrufM3Ha: plan.savedM3PerHa, yontem: method, verim: plan.efficiency },
     verim: y,
     gubre: f,
+    ...extra,
   };
 }
 
@@ -65,6 +68,7 @@ Kurallar:
 - guven 0-1 arası: veri kalitesi ve tahmin ufkuna göre (ilk 3 gün yüksek, 10+ gün düşük).
 - kaynaklar: kullandığın veri alanlarının kısa adları (ör. "Open-Meteo tahmin", "FAO-56", "SoilGrids").
 - iklim2050: bu ürünün bu ildeki geleceği hakkında 2-3 cümle ve gerekirse geçiş önerisi (alternatifler listesinden).
+- ilUretimi (TÜİK gerçek üretim) ve ekimOnerileri (ekim takvimi + Türkiye'nin ithalat açığı) verildiyse "ürün" kararlarında bunları kullan: çiftçiyi kalkındıracak ve ithalatı azaltacak ürünleri öne çıkar, yeterlilik oranını belirt.
 - En fazla 6 karar. Türkçe, sade, çiftçinin anlayacağı dil.`;
 
 const nullable = (type: string) => ({ anyOf: [{ type }, { type: "null" }] });

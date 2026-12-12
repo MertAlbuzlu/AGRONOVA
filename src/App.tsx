@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import MapView, { LAYERS, type LayerId } from "./components/MapView";
 import Panel from "./components/Panel";
 import SettingsDialog, { loadSettings } from "./components/SettingsDialog";
-import { currentWeather, loadProvinces, type Current, type Live, type Province } from "./services/live";
+import { currentWeather, loadAgri, loadProvinces, type Current, type Live, type Province } from "./services/live";
+import { ImportGap } from "./components/LocalAgri";
+import type { AgriData } from "./engine/planting";
 import "./App.css";
 
 export default function App() {
@@ -13,6 +15,9 @@ export default function App() {
   const [selected, setSelected] = useState<number | null>(null);
   const [settings, setSettings] = useState(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [agri, setAgri] = useState<AgriData | null>(null);
+
+  useEffect(() => { loadAgri().then(setAgri).catch((e) => setError(`Tarım verisi yüklenemedi: ${e.message}`)); }, []);
 
   useEffect(() => {
     loadProvinces().then((d) => setProvinces(d.provinces)).catch((e) => setError(`İl verisi yüklenemedi: ${e.message}`));
@@ -47,7 +52,7 @@ export default function App() {
 
       <main className={`main ${selected != null ? "with-panel" : ""}`}>
         {provinces ? (
-          <MapView provinces={provinces} current={weather?.data ?? null} layer={layer} selected={selected} onSelect={setSelected} />
+          <MapView provinces={provinces} agri={agri} current={weather?.data ?? null} layer={layer} selected={selected} onSelect={setSelected} />
         ) : <div className="loading">Harita yükleniyor…</div>}
         {provinces && selected != null && !provinces[selected].climate ? (
           <aside className="panel">
@@ -55,12 +60,13 @@ export default function App() {
             <p className="card">İklim verisi (NASA POWER geçmiş ve CMIP6 2050 projeksiyonu) hazırlanıyor. Ürün önerileri ve AGRI BRAIN kararları veri gelince açılacak.</p>
           </aside>
         ) : provinces && selected != null ? (
-          <Panel province={{ ...provinces[selected], climate: provinces[selected].climate! }} current={weather?.data[selected] ?? null} settings={settings} onClose={() => setSelected(null)} />
+          <Panel province={{ ...provinces[selected], climate: provinces[selected].climate! }} current={weather?.data[selected] ?? null} settings={settings} agri={agri} onClose={() => setSelected(null)} />
         ) : (
           hottest && (
             <aside className="panel intro">
               <h2>Türkiye canlı iklim haritası</h2>
-              <p>81 ilin anlık hava durumu Open-Meteo'dan canlı alınır. Bir ilin üzerine gelince hava durumu ve iklimine uygun ürünler görünür. Tıklayınca <b>AGRI BRAIN</b> o il için sulama, gübre, verim ve 2050 iklim kararlarını verir.</p>
+              <p>81 ilin anlık hava durumu Open-Meteo'dan canlı alınır. Bir ilin üzerine gelince hava durumu ve TÜİK'e göre ilin öne çıkan ürünleri görünür. Tıklayınca ilde ne yetiştiğini, bu ay ne ekilebileceğini ve <b>AGRI BRAIN</b>'in sulama, gübre, verim ve 2050 kararlarını görürsünüz.</p>
+              {agri && <ImportGap agri={agri} />}
               <h3>Şu an en sıcak 5 il</h3>
               <ol className="rank">{hottest.slice(0, 5).map(({ p, c }) => <li key={p.id}><button className="link" onClick={() => setSelected(p.id)}>{p.name}</button> <b>{c.temp.toFixed(1)}°C</b></li>)}</ol>
               <h3>Şu an en soğuk 5 il</h3>
