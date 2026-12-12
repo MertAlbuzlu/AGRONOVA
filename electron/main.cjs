@@ -10,7 +10,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'", // Leaflet and React set inline styles
-  "img-src 'self' data:",
+  "img-src 'self' data: https://server.arcgisonline.com", // Esri relief / imagery base map tiles
   "connect-src 'self' https://api.open-meteo.com https://rest.isric.org https://api.anthropic.com",
 ].join("; ");
 
@@ -51,13 +51,17 @@ function smokeTest(win, png) {
       "({ provinces: document.querySelectorAll('.leaflet-overlay-pane path').length, live: document.querySelector('.live')?.textContent ?? null, error: document.querySelector('.error')?.textContent ?? null, hottest: document.querySelector('.rank li')?.textContent ?? null })"
     );
     console.log("SMOKE", JSON.stringify(info));
+    if (process.env.AGRI_SMOKE_BASEMAP) {
+      await win.webContents.executeJavaScript(`[...document.querySelectorAll('.basemaps button')].find(b => b.textContent === ${JSON.stringify(process.env.AGRI_SMOKE_BASEMAP)})?.click()`);
+    }
     if (process.env.AGRI_SMOKE_PROVINCE) {
       // select a province through the real dropdown, like a user would
       await win.webContents.executeJavaScript(`(() => { const s = document.querySelector('.ilsec select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(process.env.AGRI_SMOKE_PROVINCE)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
       await new Promise((r) => setTimeout(r, 2500));
       await win.webContents.executeJavaScript("document.querySelector('.pdetail h4')?.scrollIntoView({ block: 'center' })");
       await new Promise((r) => setTimeout(r, 800));
-      console.log("SMOKE_PROVINCE", JSON.stringify(await win.webContents.executeJavaScript("({ top4: [...document.querySelectorAll('.t4 b')].map(b => b.textContent), green: document.querySelectorAll('.plist.green .prow').length, red: document.querySelectorAll('.plist.red .prow').length, detail: document.querySelector('.pdetail .pd-head')?.textContent })")));
+      await new Promise((r) => setTimeout(r, 2500)); // let base map tiles load after the zoom
+      console.log("SMOKE_PROVINCE", JSON.stringify(await win.webContents.executeJavaScript("({ tiles: document.querySelectorAll('.leaflet-tile-loaded').length, top4: [...document.querySelectorAll('.t4 b')].map(b => b.textContent), green: document.querySelectorAll('.plist.green .prow').length, red: document.querySelectorAll('.plist.red .prow').length, detail: document.querySelector('.pdetail .pd-head')?.textContent })")));
     }
     require("node:fs").writeFileSync(png, (await win.webContents.capturePage()).toPNG());
     app.quit();

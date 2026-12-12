@@ -249,3 +249,8 @@ label.inline select { width: auto; }
 
 @media (max-width: 1200px) { .top4-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 900px) { .mapcol .map-wrap { min-height: 55vh; } .ilsec select { width: auto; } }
+.mapcol { position: relative; }
+.basemaps { position: absolute; top: 10px; right: 10px; z-index: 600; display: flex; gap: 4px; align-items: center; background: rgba(22, 27, 33, 0.92); border: 1px solid var(--line); border-radius: 10px; padding: 4px 6px; }
+.basemaps button { font-size: 12px; padding: 3px 10px; border-radius: 14px; }
+.basemaps button.active { background: #2b3a2f; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.leaflet-tile-pane { filter: saturate(0.85); }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
-import MapView, { LAYERS, type LayerId } from "./components/MapView";
+import MapView, { BASEMAPS, LAYERS, type BasemapId, type LayerId } from "./components/MapView";
 import Panel from "./components/Panel";
 import SettingsDialog, { loadSettings } from "./components/SettingsDialog";
 import { currentWeather, loadAgri, loadProvinces, type Current, type Live, type Province } from "./services/live";
@@ -14,6 +14,7 @@ export default function App() {
   const [weather, setWeather] = useState<Live<Current[]> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [layer, setLayer] = useState<LayerId>("temp");
+  const [basemap, setBasemap] = useState<BasemapId>("rolyef");
   const [settings, setSettings] = useState(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [agri, setAgri] = useState<AgriData | null>(null);
@@ -76,8 +77,14 @@ export default function App() {
 
       <main className={`main ${selected != null ? "with-panel" : ""}`}>
         <div className="mapcol">
+          <nav className="basemaps" aria-label="Altlık harita">
+            <span className="small muted">Altlık</span>
+            {(Object.keys(BASEMAPS) as BasemapId[]).map((k) => (
+              <button key={k} className={basemap === k ? "active" : ""} onClick={() => setBasemap(k)} aria-pressed={basemap === k}>{BASEMAPS[k].label}</button>
+            ))}
+          </nav>
           {provinces ? (
-            <MapView provinces={provinces} agri={agri} current={weather?.data ?? null} layer={layer} selected={selected} onSelect={setSelected} />
+            <MapView provinces={provinces} agri={agri} current={weather?.data ?? null} layer={layer} basemap={basemap} selected={selected} onSelect={setSelected} />
           ) : <div className="loading">Harita yükleniyor…</div>}
           {profile && <Top4Strip profile={profile} selected={sel.product} onSelect={(k) => dispatch({ type: "product", product: k })} />}
         </div>

@@ -6,6 +6,16 @@ import { weatherText, type Current, type Province } from "../services/live";
 
 export type LayerId = "temp" | "feels" | "humidity" | "water" | "warming";
 
+// Base maps under the province colours. Relief shows the terrain (coast vs plateau vs mountains) without
+// competing with the colours; imagery is for close-up context only, since the data is province-level.
+export type BasemapId = "sade" | "rolyef" | "uydu";
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+export const BASEMAPS: Record<BasemapId, { label: string; url: string | null; attribution: string; fillOpacity: number }> = {
+  sade: { label: "Sade", url: null, attribution: "", fillOpacity: 0.9 },
+  rolyef: { label: "Rölyef", url: `${ESRI}/Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}`, attribution: "Rölyef: Esri World Hillshade", fillOpacity: 0.62 },
+  uydu: { label: "Uydu", url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, attribution: "Uydu: Esri, Maxar, Earthstar Geographics", fillOpacity: 0.3 },
+};
+
 export const LAYERS: Record<LayerId, { label: string; unit: string; min: number; max: number; colors: string[]; value: (p: Province, c?: Current) => number | null }> = {
   temp: { label: "Anlık sıcaklık", unit: "°C", min: -15, max: 40, colors: ["#2c7bb6", "#abd9e9", "#ffffbf", "#fdae61", "#d7191c"], value: (_, c) => c?.temp ?? null },
   feels: { label: "Hissedilen", unit: "°C", min: -20, max: 42, colors: ["#2c7bb6", "#abd9e9", "#ffffbf", "#fdae61", "#d7191c"], value: (_, c) => c?.feels ?? null },
@@ -26,20 +36,21 @@ export function colorFor(layer: LayerId, v: number | null) {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-interface Props { provinces: Province[]; agri: AgriData | null; current: Current[] | null; layer: LayerId; selected: number | null; onSelect: (id: number) => void }
+interface Props { provinces: Province[]; agri: AgriData | null; current: Current[] | null; layer: LayerId; basemap: BasemapId; selected: number | null; onSelect: (id: number) => void }
 
-export default function MapView({ provinces, agri, current, layer, selected, onSelect }: Props) {
+export default function MapView({ provinces, agri, current, layer, basemap, selected, onSelect }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const geo = useRef<L.GeoJSON | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const home = useRef<L.LatLngBounds | null>(null);
-  const props = useRef({ provinces, agri, current, layer, selected, onSelect });
-  props.current = { provinces, agri, current, layer, selected, onSelect };
+  const props = useRef({ provinces, agri, current, layer, basemap, selected, onSelect });
+  props.current = { provinces, agri, current, layer, basemap, selected, onSelect };
+  const tiles = useRef<L.TileLayer | null>(null);
 
   const style = (id: number): L.PathOptions => {
     const { provinces: ps, current: cs, layer: ly, selected: sel } = props.current;
     const p = ps[id];
-    return { fillColor: colorFor(ly, LAYERS[ly].value(p, cs?.[id])), fillOpacity: 0.9, color: sel === id ? "#ffffff" : "#1b1f24", weight: sel === id ? 3 : 0.8 };
+    return { fillColor: colorFor(ly, LAYERS[ly].value(p, cs?.[id])), fillOpacity: BASEMAPS[props.current.basemap].fillOpacity, color: sel === id ? "#ffffff" : "#1b1f24", weight: sel === id ? 3 : 0.8 };
   };
 
   const tooltip = (id: number) => {
@@ -54,7 +65,7 @@ export default function MapView({ provinces, agri, current, layer, selected, onS
   };
 
   useEffect(() => {
-    const map = L.map(el.current!, { zoomControl: true, attributionControl: true, minZoom: 5, maxZoom: 9, zoomSnap: 0.25 });
+    const map = L.map(el.current!, { zoomControl: true, attributionControl: true, minZoom: 5, maxZoom: 11, zoomSnap: 0.25 });
     map.attributionControl.setPrefix(false).addAttribution("Sınırlar: geoBoundaries / OSM · Hava: Open-Meteo · İklim: NASA POWER, Dünya Bankası CMIP6");
     let disposed = false; // StrictMode mounts twice: ignore the fetch of a removed map
     fetch(`${import.meta.env.BASE_URL}data/provinces.geojson`).then((r) => r.json()).then((fc) => {
@@ -85,7 +96,17 @@ export default function MapView({ provinces, agri, current, layer, selected, onS
       const path = l as L.Path & { feature: GeoJSON.Feature };
       path.setStyle(style(path.feature.properties!.id));
     });
-  }, [current, layer, selected]);
+  }, [current, layer, selected, basemap]);
+
+  // Swap the base map tiles; without internet the map simply stays plain.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    tiles.current?.remove();
+    tiles.current = null;
+    const b = BASEMAPS[basemap];
+    if (b.url) tiles.current = L.tileLayer(b.url, { attribution: b.attribution, maxZoom: 11, maxNativeZoom: 13 }).addTo(map);
+  }, [basemap]);
 
   // Zoom to the selected province (from the map, the dropdown or a list); back to Türkiye when cleared.
   useEffect(() => {

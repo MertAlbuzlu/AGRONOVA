@@ -15,6 +15,7 @@
 3. **Ürün uygunluk analizi (il seçilince):** Katalogdaki 43 ürünün her biri il için **YEŞİL (yetişir)** veya **KIRMIZI (yetişmez)** olarak sınıflanır, seviye **Yüksek / Orta / Düşük** ve gerekçesiyle. Haritanın altında **öne çıkan ilk 4 ürün** kartları, sağda yeşil/kırmızı listeler ve seçilen ürünün detayı: su dengesi (ihtiyaç, sezondaki etkili yağış, sulama m³/ha, düzenleme önerileri) ve 12 aylık **ekim/dikim – hasat takvimi**.
    - Kural: TÜİK'te ilde üretim varsa YEŞİL (Türkiye payı ≥ %1 veya ≥ 1.000 t ise Yüksek); yoksa iklim sınırları (kış soğuğu, sıcaklık birikimi, yağış, ekim takvimi) aşılıyorsa KIRMIZI/Düşük, aşılmıyorsa YEŞİL/Orta ("yeni fırsat").
    - Yeni ürün eklemek için sadece `public/data/catalog.json`'a bir kayıt eklemek yeterli; kod değişmez.
+4. **Harita altlığı:** İl renkleri varsayılan olarak koyu gölgeli rölyef (Esri World Hillshade) üzerinde gösterilir; ova, kıyı ve dağlar bir bakışta ayırt edilir. Haritanın sağ üstünden Sade / Rölyef / Uydu (Esri World Imagery) seçilebilir. Uydu yalnızca yakın plan bağlam içindir; veriler il düzeyindedir. İnternet yoksa harita sade görünüme döner.
 4. **Canlı Türkiye ısı haritası:** 81 ilin anlık sıcaklık, hissedilen sıcaklık ve nem verisi, su dengesi (yağış − buharlaşma) ve 2050'ye kadar beklenen ısınma katmanları.
 5. **AGRI BRAIN otonom karar döngüsü:**
 
