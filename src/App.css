@@ -346,3 +346,4 @@ label.inline select { width: auto; }
 .rich p { margin: 0 0 6px; } .rich p:last-child { margin-bottom: 0; }
 .rich ul, .rich ol { margin: 2px 0 6px; padding-left: 18px; } .rich li { margin: 2px 0; }
 .rich-h { font-weight: 700; }
+.history-title { margin: 0; font-size: 17px; }

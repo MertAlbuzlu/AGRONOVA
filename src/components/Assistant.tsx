@@ -128,6 +128,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
           </div>
         ) : (
           <div className="as-body">
+            <h3 className="history-title">🕘 Geçmiş{chats.length > 0 && <span className="small muted"> · {chats.length} sohbet</span>}</h3>
             <button className="primary new-chat" onClick={startChat}>＋ Yeni sohbet başlat</button>
             <p className="small muted">Sohbetleriniz bu bilgisayarda saklanır.</p>
             {chats.length === 0 ? <p className="muted">Henüz sohbet yok.</p> : (
