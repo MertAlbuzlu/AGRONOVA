@@ -69,7 +69,8 @@ async function test() {
 function register() {
   ipcMain.handle("ai:test", () => test());
   ipcMain.handle("ai:setKey", async (_e, key) => {
-    if (typeof key !== "string" || !/^[\w-]{30,}$/.test(key.trim())) return { connected: false, source: null, error: "Geçerli bir Gemini API anahtarı girin", models: [] };
+    // Google key formats vary (AIza…, newer ones may contain dots); only reject what clearly is not a key.
+    if (typeof key !== "string" || !/^[\w.-]{20,}$/.test(key.trim())) return { connected: false, source: null, error: "Geçerli bir Gemini API anahtarı girin", models: [] };
     if (!safeStorage.isEncryptionAvailable()) return { connected: false, source: null, error: "Bu bilgisayarda güvenli saklama kullanılamıyor", models: [] };
     fs.writeFileSync(keyFile(), safeStorage.encryptString(key.trim()));
     return test();

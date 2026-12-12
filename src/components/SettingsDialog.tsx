@@ -20,7 +20,16 @@ export default function SettingsDialog({ open, value, onClose, aiStatus, onAiSta
   const desktop = desktopAI();
   useEffect(() => { if (open) { setS(value); setKey(""); ref.current?.showModal(); } else ref.current?.close(); }, [open]);
 
-  const save = () => {
+  const save = async () => {
+    // A key typed into the box is saved by either button; stay open and show the error if it fails.
+    if (desktop && key.trim()) {
+      setBusy(true);
+      const st = await desktop.setKey(key);
+      onAiStatus(st);
+      setBusy(false);
+      if (!st.connected) return;
+      setKey("");
+    }
     if (!desktop) sessionStorage.setItem("ab-key", s.apiKey.trim());
     sessionStorage.setItem("ab-autonomy", String(s.autonomy));
     onClose({ ...s, apiKey: desktop ? "" : s.apiKey.trim() });
@@ -71,7 +80,7 @@ export default function SettingsDialog({ open, value, onClose, aiStatus, onAiSta
           <label key={v} className="radio"><input type="radio" name="aut" checked={s.autonomy === v} onChange={() => setS({ ...s, autonomy: v })} /> <b>{t}</b> <span className="small muted">{d}</span></label>
         ))}
       </fieldset>
-      <div className="row end"><button className="ghost" onClick={() => onClose(value)}>Vazgeç</button><button className="primary" onClick={save}>Kaydet</button></div>
+      <div className="row end"><button className="ghost" onClick={() => onClose(value)}>Vazgeç</button><button className="primary" onClick={save} disabled={busy}>{busy ? "Bağlanıyor…" : "Kaydet"}</button></div>
     </dialog>
   );
 }
