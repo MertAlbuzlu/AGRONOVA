@@ -31,6 +31,8 @@ interface Props { provinces: Province[]; agri: AgriData | null; current: Current
 export default function MapView({ provinces, agri, current, layer, selected, onSelect }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const geo = useRef<L.GeoJSON | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const home = useRef<L.LatLngBounds | null>(null);
   const props = useRef({ provinces, agri, current, layer, selected, onSelect });
   props.current = { provinces, agri, current, layer, selected, onSelect };
 
@@ -69,8 +71,10 @@ export default function MapView({ provinces, agri, current, layer, selected, onS
           });
         },
       }).addTo(map);
-      map.fitBounds(geo.current.getBounds(), { padding: [10, 10] });
+      home.current = geo.current.getBounds();
+      map.fitBounds(home.current, { padding: [10, 10] });
     });
+    mapRef.current = map;
     const ro = new ResizeObserver(() => map.invalidateSize());
     ro.observe(el.current!);
     return () => { disposed = true; ro.disconnect(); map.remove(); };
@@ -82,6 +86,18 @@ export default function MapView({ provinces, agri, current, layer, selected, onS
       path.setStyle(style(path.feature.properties!.id));
     });
   }, [current, layer, selected]);
+
+  // Zoom to the selected province (from the map, the dropdown or a list); back to Türkiye when cleared.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !geo.current || !home.current) return;
+    let target: L.LatLngBounds | null = null;
+    geo.current.eachLayer((l) => {
+      const f = (l as L.Polygon & { feature: GeoJSON.Feature }).feature;
+      if (f.properties!.id === selected) target = (l as L.Polygon).getBounds();
+    });
+    map.flyToBounds(target ?? home.current, { padding: [40, 40], maxZoom: 7, duration: 0.6 });
+  }, [selected]);
 
   const cfg = LAYERS[layer];
   return (

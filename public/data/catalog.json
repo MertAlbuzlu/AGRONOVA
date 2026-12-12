@@ -1,0 +1,1871 @@
+{
+ "source": "Ekim takvimi: Tarım ve Orman Bakanlığı / TAGEM rehberlerindeki genel Türkiye takvimi, 3 kış tipine indirgenmiş. Su ihtiyacı: FAO-33/FAO-56 mevsimlik bitki su tüketimi aralıklarının orta değeri (mm/sezon), yaklaşık.",
+ "crops": [
+  {
+   "key": "bugday",
+   "name": "Buğday",
+   "icon": "🌾",
+   "group": "tarla",
+   "method": "tohum",
+   "tuik": [
+    "01.11.11.00.00.",
+    "01.11.12.00.00."
+   ],
+   "balance": "01.11.1.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1
+    ],
+    "orta": [
+     10,
+     11
+    ],
+    "sert": [
+     9,
+     10,
+     4
+    ]
+   },
+   "absMinTol": -25,
+   "gddMin": 500,
+   "engineId": "wheat",
+   "note": "Kışlık ekim; sert kışlı yerlerde yazlık ekim nisanda",
+   "harvest": {
+    "ılıman": [
+     5,
+     6
+    ],
+    "orta": [
+     6,
+     7
+    ],
+    "sert": [
+     7,
+     8
+    ]
+   },
+   "waterNeed": 450
+  },
+  {
+   "key": "arpa",
+   "name": "Arpa",
+   "icon": "🌾",
+   "group": "tarla",
+   "method": "tohum",
+   "tuik": [
+    "01.11.31.00.01.",
+    "01.11.31.00.02."
+   ],
+   "balance": "01.11.31.00.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1
+    ],
+    "orta": [
+     10,
+     11
+    ],
+    "sert": [
+     9,
+     10,
+     4
+    ]
+   },
+   "absMinTol": -25,
+   "gddMin": 400,
+   "engineId": "barley",
+   "harvest": {
+    "ılıman": [
+     5,
+     6
+    ],
+    "orta": [
+     6,
+     7
+    ],
+    "sert": [
+     7,
+     8
+    ]
+   },
+   "waterNeed": 400
+  },
+  {
+   "key": "yulaf",
+   "name": "Yulaf",
+   "icon": "🌾",
+   "group": "tarla",
+   "method": "tohum",
+   "tuik": [
+    "01.11.33.00.00."
+   ],
+   "balance": "01.11.33.00.00.",
+   "windows": {
+    "ılıman": [
+     11,
+     12
+    ],
+    "orta": [
+     10,
+     3
+    ],
+    "sert": [
+     4
+    ]
+   },
+   "absMinTol": -15,
+   "gddMin": 400,
+   "harvest": {
+    "ılıman": [
+     5,
+     6
+    ],
+    "orta": [
+     7
+    ],
+    "sert": [
+     8
+    ]
+   },
+   "waterNeed": 400
+  },
+  {
+   "key": "misir",
+   "name": "Mısır (dane)",
+   "icon": "🌽",
+   "group": "tarla",
+   "method": "tohum",
+   "tuik": [
+    "01.11.20.00.00."
+   ],
+   "balance": "01.11.20.00.00.",
+   "windows": {
+    "ılıman": [
+     3,
+     4,
+     6
+    ],
+    "orta": [
+     4,
+     5
+    ],
+    "sert": [
+     5
+    ]
+   },
+   "absMinTol": -60,
+   "gddMin": 1400,
+   "engineId": "maize",
+   "note": "Ilıman bölgede buğday hasadından sonra ikinci ürün (haziran)",
+   "harvest": {
+    "ılıman": [
+     8,
+     9,
+     10
+    ],
+    "orta": [
+     9,
+     10
+    ],
+    "sert": [
+     9,
+     10
+    ]
+   },
+   "waterNeed": 600
+  },
+  {
+   "key": "celtik",
+   "name": "Çeltik (pirinç)",
+   "icon": "🍚",
+   "group": "tarla",
+   "method": "tohum",
+   "tuik": [
+    "01.12.10.00.00."
+   ],
+   "balance": "10.61.12.",
+   "windows": {
+    "ılıman": [
+     4,
+     5
+    ],
+    "orta": [
+     5
+    ],
+    "sert": []
+   },
+   "absMinTol": -60,
+   "gddMin": 1900,
+   "note": "Bol su ister; yalnızca sulama altyapısı olan ovalarda",
+   "harvest": {
+    "ılıman": [
+     9,
+     10
+    ],
+    "orta": [
+     9,
+     10
+    ],
+    "sert": []
+   },
+   "waterNeed": 1200
+  },
+  {
+   "key": "aycicegi",
+   "name": "Ayçiçeği",
+   "icon": "🌻",
+   "group": "yağlı tohum",
+   "method": "tohum",
+   "tuik": [
+    "01.11.95.00.01.",
+    "01.11.95.00.02."
+   ],
+   "balance": "01.11.95.00.",
+   "windows": {
+    "ılıman": [
+     3,
+     4
+    ],
+    "orta": [
+     4,
+     5
+    ],
+    "sert": [
+     5
+    ]
+   },
+   "absMinTol": -60,
+   "gddMin": 1100,
+   "engineId": "sunflower",
+   "harvest": {
+    "ılıman": [
+     7,
+     8
+    ],
+    "orta": [
+     8,
+     9
+    ],
+    "sert": [
+     9
+    ]
+   },
+   "waterNeed": 550
+  },
+  {
+   "key": "soya",
+   "name": "Soya",
+   "icon": "🫘",
+   "group": "yağlı tohum",
+   "method": "tohum",
+   "tuik": [
+    "01.11.81.00.00."
+   ],
+   "balance": "01.11.81.00.00.",
+   "windows": {
+    "ılıman": [
+     4,
+     5,
+     6
+    ],
+    "orta": [
+     5
+    ],
+    "sert": []
+   },
+   "absMinTol": -60,
+   "gddMin": 1300,
+   "note": "Ilıman bölgede ikinci ürün olarak haziranda ekilebilir",
+   "harvest": {
+    "ılıman": [
+     9,
+     10
+    ],
+    "orta": [
+     9,
+     10
+    ],
+    "sert": []
+   },
+   "waterNeed": 500
+  },
+  {
+   "key": "kanola",
+   "name": "Kanola (kolza)",
+   "icon": "🌼",
+   "group": "yağlı tohum",
+   "method": "tohum",
+   "tuik": [
+    "01.11.93.00.00."
+   ],
+   "balance": "01.11.93.00.00.",
+   "windows": {
+    "ılıman": [
+     9,
+     10
+    ],
+    "orta": [
+     9
+    ],
+    "sert": []
+   },
+   "absMinTol": -15,
+   "gddMin": 600,
+   "harvest": {
+    "ılıman": [
+     5,
+     6
+    ],
+    "orta": [
+     6,
+     7
+    ],
+    "sert": []
+   },
+   "waterNeed": 450
+  },
+  {
+   "key": "aspir",
+   "name": "Aspir",
+   "icon": "🌼",
+   "group": "yağlı tohum",
+   "method": "tohum",
+   "tuik": [
+    "01.11.99.00.03."
+   ],
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     2
+    ],
+    "orta": [
+     3,
+     4
+    ],
+    "sert": [
+     4
+    ]
+   },
+   "absMinTol": -12,
+   "gddMin": 900,
+   "note": "Kuraklığa dayanıklı yağ bitkisi",
+   "harvest": {
+    "ılıman": [
+     6,
+     7
+    ],
+    "orta": [
+     7,
+     8
+    ],
+    "sert": [
+     8
+    ]
+   },
+   "waterNeed": 450
+  },
+  {
+   "key": "pamuk",
+   "name": "Pamuk",
+   "icon": "☁️",
+   "group": "tarla",
+   "method": "tohum",
+   "tuik": [
+    "01.16.11.00.01."
+   ],
+   "balance": "01.11.84.00.00.",
+   "windows": {
+    "ılıman": [
+     4,
+     5
+    ],
+    "orta": [
+     5
+    ],
+    "sert": []
+   },
+   "absMinTol": -60,
+   "gddMin": 2000,
+   "engineId": "cotton",
+   "harvest": {
+    "ılıman": [
+     9,
+     10,
+     11
+    ],
+    "orta": [
+     9,
+     10
+    ],
+    "sert": []
+   },
+   "waterNeed": 750
+  },
+  {
+   "key": "kmercimek",
+   "name": "Kırmızı mercimek",
+   "icon": "🟠",
+   "group": "baklagil",
+   "method": "tohum",
+   "tuik": [
+    "01.11.74.00.01."
+   ],
+   "balance": "01.11.74.00.01.",
+   "windows": {
+    "ılıman": [
+     11,
+     12
+    ],
+    "orta": [
+     11,
+     12,
+     3
+    ],
+    "sert": [
+     3,
+     4
+    ]
+   },
+   "absMinTol": -15,
+   "gddMin": 600,
+   "engineId": "lentil",
+   "note": "Güneydoğu'da kışlık ekim kasım-aralık",
+   "harvest": {
+    "ılıman": [
+     5,
+     6
+    ],
+    "orta": [
+     6,
+     7
+    ],
+    "sert": [
+     7,
+     8
+    ]
+   },
+   "waterNeed": 300
+  },
+  {
+   "key": "ymercimek",
+   "name": "Yeşil mercimek",
+   "icon": "🟢",
+   "group": "baklagil",
+   "method": "tohum",
+   "tuik": [
+    "01.11.74.00.02."
+   ],
+   "balance": "01.11.74.00.02.",
+   "windows": {
+    "ılıman": [
+     11,
+     12
+    ],
+    "orta": [
+     3,
+     4
+    ],
+    "sert": [
+     4
+    ]
+   },
+   "absMinTol": -15,
+   "gddMin": 600,
+   "harvest": {
+    "ılıman": [
+     5,
+     6
+    ],
+    "orta": [
+     7
+    ],
+    "sert": [
+     8
+    ]
+   },
+   "waterNeed": 300
+  },
+  {
+   "key": "nohut",
+   "name": "Nohut",
+   "icon": "🫘",
+   "group": "baklagil",
+   "method": "tohum",
+   "tuik": [
+    "01.11.73.00.00."
+   ],
+   "balance": "01.11.73.00.00.",
+   "windows": {
+    "ılıman": [
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     3,
+     4
+    ],
+    "sert": [
+     4
+    ]
+   },
+   "absMinTol": -8,
+   "gddMin": 800,
+   "engineId": "chickpea",
+   "note": "Ilıman kışlı yerlerde kışlık ekim verimi artırır",
+   "harvest": {
+    "ılıman": [
+     5,
+     6
+    ],
+    "orta": [
+     7
+    ],
+    "sert": [
+     8
+    ]
+   },
+   "waterNeed": 350
+  },
+  {
+   "key": "fasulye",
+   "name": "Kuru fasulye",
+   "icon": "🫘",
+   "group": "baklagil",
+   "method": "tohum",
+   "tuik": [
+    "01.11.71.00."
+   ],
+   "balance": "01.11.71.00.",
+   "windows": {
+    "ılıman": [
+     4,
+     5
+    ],
+    "orta": [
+     5
+    ],
+    "sert": [
+     5,
+     6
+    ]
+   },
+   "absMinTol": -60,
+   "gddMin": 900,
+   "harvest": {
+    "ılıman": [
+     8,
+     9
+    ],
+    "orta": [
+     8,
+     9
+    ],
+    "sert": [
+     9
+    ]
+   },
+   "waterNeed": 400
+  },
+  {
+   "key": "bakla",
+   "name": "Bakla",
+   "icon": "🫛",
+   "group": "baklagil",
+   "method": "tohum",
+   "tuik": [
+    "01.11.69.00.02.",
+    "01.11.72.00.00."
+   ],
+   "balance": "01.11.69.00.02.",
+   "windows": {
+    "ılıman": [
+     10,
+     11,
+     12
+    ],
+    "orta": [
+     3
+    ],
+    "sert": [
+     4
+    ]
+   },
+   "absMinTol": -10,
+   "gddMin": 500,
+   "harvest": {
+    "ılıman": [
+     4,
+     5
+    ],
+    "orta": [
+     6,
+     7
+    ],
+    "sert": [
+     7,
+     8
+    ]
+   },
+   "waterNeed": 350
+  },
+  {
+   "key": "sekerpancari",
+   "name": "Şeker pancarı",
+   "icon": "🟣",
+   "group": "tarla",
+   "method": "tohum",
+   "tuik": [
+    "01.13.71.00.00."
+   ],
+   "balance": "01.13.71.00.00.",
+   "windows": {
+    "ılıman": [
+     3
+    ],
+    "orta": [
+     3,
+     4
+    ],
+    "sert": [
+     4,
+     5
+    ]
+   },
+   "absMinTol": -60,
+   "gddMin": 1000,
+   "engineId": "sugarbeet",
+   "harvest": {
+    "ılıman": [
+     9,
+     10,
+     11
+    ],
+    "orta": [
+     9,
+     10,
+     11
+    ],
+    "sert": [
+     10
+    ]
+   },
+   "waterNeed": 650
+  },
+  {
+   "key": "patates",
+   "name": "Patates",
+   "icon": "🥔",
+   "group": "sebze",
+   "method": "yumru/soğan",
+   "tuik": [
+    "01.13.51.00.00."
+   ],
+   "balance": "01.13.51.",
+   "windows": {
+    "ılıman": [
+     1,
+     2,
+     8
+    ],
+    "orta": [
+     3,
+     4
+    ],
+    "sert": [
+     4,
+     5
+    ]
+   },
+   "absMinTol": -60,
+   "gddMin": 700,
+   "engineId": "potato",
+   "note": "Ilıman kıyıda erkenci (ocak-şubat) ve güzlük (ağustos) ekim",
+   "harvest": {
+    "ılıman": [
+     5,
+     6,
+     11,
+     12
+    ],
+    "orta": [
+     7,
+     8,
+     9
+    ],
+    "sert": [
+     8,
+     9
+    ]
+   },
+   "waterNeed": 500
+  },
+  {
+   "key": "domates",
+   "name": "Domates",
+   "icon": "🍅",
+   "group": "sebze",
+   "method": "fide",
+   "tuik": [
+    "01.13.34.00.01.",
+    "01.13.34.00.02."
+   ],
+   "balance": "01.13.34.00.",
+   "windows": {
+    "ılıman": [
+     3,
+     4,
+     8
+    ],
+    "orta": [
+     5
+    ],
+    "sert": [
+     5,
+     6
+    ]
+   },
+   "absMinTol": -60,
+   "gddMin": 1300,
+   "engineId": "tomato",
+   "harvest": {
+    "ılıman": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "orta": [
+     7,
+     8,
+     9
+    ],
+    "sert": [
+     8,
+     9
+    ]
+   },
+   "waterNeed": 550
+  },
+  {
+   "key": "biber",
+   "name": "Biber",
+   "icon": "🌶️",
+   "group": "sebze",
+   "method": "fide",
+   "tuik": [
+    "01.13.31.00.01.",
+    "01.13.31.00.02.",
+    "01.13.31.00.03.",
+    "01.13.31.00.04."
+   ],
+   "balance": "01.13.31.00.",
+   "windows": {
+    "ılıman": [
+     4
+    ],
+    "orta": [
+     5
+    ],
+    "sert": [
+     6
+    ]
+   },
+   "absMinTol": -60,
+   "gddMin": 1400,
+   "harvest": {
+    "ılıman": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "orta": [
+     7,
+     8,
+     9
+    ],
+    "sert": [
+     8,
+     9
+    ]
+   },
+   "waterNeed": 550
+  },
+  {
+   "key": "karpuz",
+   "name": "Karpuz",
+   "icon": "🍉",
+   "group": "sebze",
+   "method": "fide",
+   "tuik": [
+    "01.13.21.00.00."
+   ],
+   "balance": "01.13.21.00.00.",
+   "windows": {
+    "ılıman": [
+     4
+    ],
+    "orta": [
+     5
+    ],
+    "sert": []
+   },
+   "absMinTol": -60,
+   "gddMin": 1500,
+   "harvest": {
+    "ılıman": [
+     6,
+     7,
+     8
+    ],
+    "orta": [
+     7,
+     8
+    ],
+    "sert": []
+   },
+   "waterNeed": 450
+  },
+  {
+   "key": "sogan",
+   "name": "Kuru soğan",
+   "icon": "🧅",
+   "group": "sebze",
+   "method": "yumru/soğan",
+   "tuik": [
+    "01.13.43.00.02."
+   ],
+   "balance": "01.13.43.00.02.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     2,
+     3
+    ],
+    "orta": [
+     3,
+     4
+    ],
+    "sert": [
+     4
+    ]
+   },
+   "absMinTol": -20,
+   "gddMin": 600,
+   "note": "Ilıman bölgede kışlık arpacık/fide dikimi",
+   "harvest": {
+    "ılıman": [
+     5,
+     6,
+     7
+    ],
+    "orta": [
+     8,
+     9
+    ],
+    "sert": [
+     8,
+     9
+    ]
+   },
+   "waterNeed": 450
+  },
+  {
+   "key": "sarimsak",
+   "name": "Sarımsak",
+   "icon": "🧄",
+   "group": "sebze",
+   "method": "yumru/soğan",
+   "tuik": [
+    "01.13.42.00.01.",
+    "01.13.42.00.02."
+   ],
+   "balance": "01.13.42.00.02.",
+   "windows": {
+    "ılıman": [
+     10,
+     11,
+     12
+    ],
+    "orta": [
+     10,
+     11
+    ],
+    "sert": [
+     10,
+     3
+    ]
+   },
+   "absMinTol": -25,
+   "gddMin": 500,
+   "harvest": {
+    "ılıman": [
+     5,
+     6
+    ],
+    "orta": [
+     6,
+     7
+    ],
+    "sert": [
+     7,
+     8
+    ]
+   },
+   "waterNeed": 400
+  },
+  {
+   "key": "ispanak",
+   "name": "Ispanak",
+   "icon": "🥬",
+   "group": "sebze",
+   "method": "tohum",
+   "tuik": [
+    "01.13.16.00.00."
+   ],
+   "balance": "01.13.16.00.00.",
+   "windows": {
+    "ılıman": [
+     9,
+     10,
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     9,
+     10,
+     3
+    ],
+    "sert": [
+     4,
+     8
+    ]
+   },
+   "absMinTol": -15,
+   "gddMin": 200,
+   "harvest": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "orta": [
+     11,
+     12,
+     4,
+     5
+    ],
+    "sert": [
+     6,
+     10
+    ]
+   },
+   "waterNeed": 250
+  },
+  {
+   "key": "marul",
+   "name": "Marul",
+   "icon": "🥬",
+   "group": "sebze",
+   "method": "fide",
+   "tuik": [
+    "01.13.14.00.01.",
+    "01.13.14.00.02.",
+    "01.13.14.00.03."
+   ],
+   "balance": "01.13.14.00.",
+   "windows": {
+    "ılıman": [
+     9,
+     10,
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     3,
+     4,
+     8,
+     9
+    ],
+    "sert": [
+     5,
+     7
+    ]
+   },
+   "absMinTol": -8,
+   "gddMin": 200,
+   "harvest": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "orta": [
+     5,
+     6,
+     10,
+     11
+    ],
+    "sert": [
+     7,
+     9
+    ]
+   },
+   "waterNeed": 250
+  },
+  {
+   "key": "lahana",
+   "name": "Lahana",
+   "icon": "🥬",
+   "group": "sebze",
+   "method": "fide",
+   "tuik": [
+    "01.13.12.00.01.",
+    "01.13.12.00.02.",
+    "01.13.12.00.03."
+   ],
+   "balance": "01.13.12.00.",
+   "windows": {
+    "ılıman": [
+     8,
+     9,
+     10
+    ],
+    "orta": [
+     6,
+     7
+    ],
+    "sert": [
+     5,
+     6
+    ]
+   },
+   "absMinTol": -15,
+   "gddMin": 400,
+   "harvest": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     9,
+     10,
+     11
+    ],
+    "sert": [
+     8,
+     9
+    ]
+   },
+   "waterNeed": 400
+  },
+  {
+   "key": "havuc",
+   "name": "Havuç",
+   "icon": "🥕",
+   "group": "sebze",
+   "method": "tohum",
+   "tuik": [
+    "01.13.41.00.01."
+   ],
+   "balance": "01.13.41.00.01.",
+   "windows": {
+    "ılıman": [
+     8,
+     9,
+     10,
+     2,
+     3
+    ],
+    "orta": [
+     3,
+     4,
+     7,
+     8
+    ],
+    "sert": [
+     5
+    ]
+   },
+   "absMinTol": -10,
+   "gddMin": 400,
+   "harvest": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     5,
+     6
+    ],
+    "orta": [
+     6,
+     7,
+     10,
+     11
+    ],
+    "sert": [
+     8,
+     9
+    ]
+   },
+   "waterNeed": 400
+  },
+  {
+   "key": "bezelye",
+   "name": "Bezelye",
+   "icon": "🫛",
+   "group": "sebze",
+   "method": "tohum",
+   "tuik": [
+    "01.11.62.00.00."
+   ],
+   "balance": "01.11.62.00.00.",
+   "windows": {
+    "ılıman": [
+     10,
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     3
+    ],
+    "sert": [
+     4
+    ]
+   },
+   "absMinTol": -10,
+   "gddMin": 400,
+   "harvest": {
+    "ılıman": [
+     3,
+     4,
+     5
+    ],
+    "orta": [
+     6
+    ],
+    "sert": [
+     7
+    ]
+   },
+   "waterNeed": 300
+  },
+  {
+   "key": "cilek",
+   "name": "Çilek",
+   "icon": "🍓",
+   "group": "meyve",
+   "method": "fide",
+   "tuik": [
+    "01.25.13.00.00."
+   ],
+   "balance": "01.25.13.00.00.",
+   "windows": {
+    "ılıman": [
+     8,
+     9,
+     10
+    ],
+    "orta": [
+     8,
+     9,
+     3,
+     4
+    ],
+    "sert": [
+     4
+    ]
+   },
+   "absMinTol": -20,
+   "gddMin": 500,
+   "harvest": {
+    "ılıman": [
+     3,
+     4,
+     5,
+     6
+    ],
+    "orta": [
+     5,
+     6
+    ],
+    "sert": [
+     6,
+     7
+    ]
+   },
+   "waterNeed": 500
+  },
+  {
+   "key": "findik",
+   "name": "Fındık",
+   "icon": "🌰",
+   "group": "sert kabuklu",
+   "method": "fidan",
+   "tuik": [
+    "01.25.33.00.00."
+   ],
+   "balance": "01.25.33.00.00.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2,
+     3
+    ],
+    "orta": [
+     11,
+     3
+    ],
+    "sert": []
+   },
+   "absMinTol": -15,
+   "gddMin": 900,
+   "engineId": "hazelnut",
+   "note": "Türkiye dünya üretiminin lideri; yeni bahçe için kota ve izin kurallarına bakılmalı",
+   "harvest": {
+    "ılıman": [
+     8
+    ],
+    "orta": [
+     8,
+     9
+    ],
+    "sert": []
+   },
+   "waterNeed": 700,
+   "minAnnualPrecip": 600
+  },
+  {
+   "key": "ceviz",
+   "name": "Ceviz",
+   "icon": "🌰",
+   "group": "sert kabuklu",
+   "method": "fidan",
+   "tuik": [
+    "01.25.35.00.00."
+   ],
+   "balance": "01.25.35.00.00.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     11,
+     3
+    ],
+    "sert": [
+     3,
+     4
+    ]
+   },
+   "absMinTol": -22,
+   "gddMin": 900,
+   "harvest": {
+    "ılıman": [
+     9,
+     10
+    ],
+    "orta": [
+     9,
+     10
+    ],
+    "sert": [
+     10
+    ]
+   },
+   "waterNeed": 700
+  },
+  {
+   "key": "badem",
+   "name": "Badem",
+   "icon": "🌰",
+   "group": "sert kabuklu",
+   "method": "fidan",
+   "tuik": [
+    "01.25.31.00.00."
+   ],
+   "balance": "01.25.31.00.00.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     11,
+     3
+    ],
+    "sert": []
+   },
+   "absMinTol": -15,
+   "gddMin": 1200,
+   "note": "Erken çiçeklendiği için ilkbahar donu olmayan yamaçlar seçilmeli",
+   "harvest": {
+    "ılıman": [
+     8,
+     9
+    ],
+    "orta": [
+     8,
+     9
+    ],
+    "sert": []
+   },
+   "waterNeed": 650
+  },
+  {
+   "key": "antepfistigi",
+   "name": "Antep fıstığı",
+   "icon": "🥜",
+   "group": "sert kabuklu",
+   "method": "fidan",
+   "tuik": [
+    "01.25.34.00.00."
+   ],
+   "balance": "01.25.34.00.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     11,
+     3
+    ],
+    "sert": []
+   },
+   "absMinTol": -15,
+   "gddMin": 1900,
+   "engineId": "pistachio",
+   "harvest": {
+    "ılıman": [
+     8,
+     9
+    ],
+    "orta": [
+     9
+    ],
+    "sert": []
+   },
+   "waterNeed": 600
+  },
+  {
+   "key": "zeytin",
+   "name": "Zeytin",
+   "icon": "🫒",
+   "group": "meyve",
+   "method": "fidan",
+   "tuik": [
+    "01.26.11.00.00.",
+    "01.26.12.00.00."
+   ],
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2,
+     3
+    ],
+    "orta": [
+     3,
+     4
+    ],
+    "sert": []
+   },
+   "absMinTol": -8,
+   "gddMin": 1500,
+   "engineId": "olive",
+   "harvest": {
+    "ılıman": [
+     10,
+     11,
+     12,
+     1
+    ],
+    "orta": [
+     11,
+     12
+    ],
+    "sert": []
+   },
+   "waterNeed": 550
+  },
+  {
+   "key": "elma",
+   "name": "Elma",
+   "icon": "🍎",
+   "group": "meyve",
+   "method": "fidan",
+   "tuik": [
+    "01.24.10.00.01.",
+    "01.24.10.00.02.",
+    "01.24.10.00.03.",
+    "01.24.10.00.04.",
+    "01.24.10.00.99."
+   ],
+   "balance": "01.24.10.00.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     11,
+     3
+    ],
+    "sert": [
+     3,
+     4
+    ]
+   },
+   "absMinTol": -30,
+   "gddMin": 800,
+   "engineId": "apple",
+   "harvest": {
+    "ılıman": [
+     8,
+     9,
+     10
+    ],
+    "orta": [
+     9,
+     10
+    ],
+    "sert": [
+     9,
+     10
+    ]
+   },
+   "waterNeed": 700
+  },
+  {
+   "key": "kayisi",
+   "name": "Kayısı",
+   "icon": "🍑",
+   "group": "meyve",
+   "method": "fidan",
+   "tuik": [
+    "01.24.23.00.01."
+   ],
+   "balance": "01.24.23.00.01.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     11,
+     3
+    ],
+    "sert": [
+     3,
+     4
+    ]
+   },
+   "absMinTol": -25,
+   "gddMin": 1100,
+   "harvest": {
+    "ılıman": [
+     6,
+     7
+    ],
+    "orta": [
+     7
+    ],
+    "sert": [
+     7,
+     8
+    ]
+   },
+   "waterNeed": 650
+  },
+  {
+   "key": "kiraz",
+   "name": "Kiraz",
+   "icon": "🍒",
+   "group": "meyve",
+   "method": "fidan",
+   "tuik": [
+    "01.24.24.00.01."
+   ],
+   "balance": "01.24.24.00.01.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     11,
+     3
+    ],
+    "sert": [
+     3,
+     4
+    ]
+   },
+   "absMinTol": -25,
+   "gddMin": 900,
+   "harvest": {
+    "ılıman": [
+     5,
+     6
+    ],
+    "orta": [
+     6,
+     7
+    ],
+    "sert": [
+     7
+    ]
+   },
+   "waterNeed": 650
+  },
+  {
+   "key": "uzum",
+   "name": "Üzüm",
+   "icon": "🍇",
+   "group": "meyve",
+   "method": "fidan",
+   "tuik": [
+    "01.21.11.01.01.",
+    "01.21.11.01.02.",
+    "01.21.12.01.01.",
+    "01.21.12.02.01.",
+    "01.21.12.02.02."
+   ],
+   "balance": "01.21.1.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     11,
+     3
+    ],
+    "sert": [
+     3,
+     4
+    ]
+   },
+   "absMinTol": -18,
+   "gddMin": 1300,
+   "engineId": "grape",
+   "harvest": {
+    "ılıman": [
+     7,
+     8,
+     9
+    ],
+    "orta": [
+     8,
+     9,
+     10
+    ],
+    "sert": [
+     9,
+     10
+    ]
+   },
+   "waterNeed": 500
+  },
+  {
+   "key": "nar",
+   "name": "Nar",
+   "icon": "🍎",
+   "group": "meyve",
+   "method": "fidan",
+   "tuik": [
+    "01.25.90.00.03."
+   ],
+   "balance": "01.25.90.00.03.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "orta": [
+     3
+    ],
+    "sert": []
+   },
+   "absMinTol": -12,
+   "gddMin": 1600,
+   "harvest": {
+    "ılıman": [
+     9,
+     10,
+     11
+    ],
+    "orta": [
+     10
+    ],
+    "sert": []
+   },
+   "waterNeed": 650
+  },
+  {
+   "key": "narenciye",
+   "name": "Narenciye",
+   "icon": "🍊",
+   "group": "meyve",
+   "method": "fidan",
+   "tuik": [
+    "01.23.13.00.01.",
+    "01.23.13.00.02.",
+    "01.23.13.00.99.",
+    "01.23.14.02.01.",
+    "01.23.14.02.02.",
+    "01.23.14.02.03.",
+    "01.23.14.02.99.",
+    "01.23.12.00.00."
+   ],
+   "balance": "01.23.1.",
+   "windows": {
+    "ılıman": [
+     3,
+     4
+    ],
+    "orta": [],
+    "sert": []
+   },
+   "absMinTol": -3,
+   "gddMin": 2000,
+   "note": "Don riski geçtikten sonra ilkbaharda dikilir",
+   "harvest": {
+    "ılıman": [
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "orta": [],
+    "sert": []
+   },
+   "waterNeed": 900
+  },
+  {
+   "key": "muz",
+   "name": "Muz",
+   "icon": "🍌",
+   "group": "meyve",
+   "method": "fidan",
+   "tuik": [
+    "01.22.12.00.00."
+   ],
+   "balance": "01.22.12.00.00.",
+   "windows": {
+    "ılıman": [
+     3,
+     4,
+     5
+    ],
+    "orta": [],
+    "sert": []
+   },
+   "absMinTol": 2,
+   "gddMin": 2500,
+   "note": "Örtüaltı; yalnızca Akdeniz kıyı şeridi",
+   "harvest": {
+    "ılıman": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "orta": [],
+    "sert": []
+   },
+   "waterNeed": 1500,
+   "minAnnualPrecip": 500
+  },
+  {
+   "key": "cay",
+   "name": "Çay",
+   "icon": "🍵",
+   "group": "meyve",
+   "method": "fidan",
+   "tuik": [
+    "01.27.12.00.00."
+   ],
+   "balance": "01.27.12.00.00.",
+   "windows": {
+    "ılıman": [
+     11,
+     12,
+     3
+    ],
+    "orta": [
+     11,
+     3
+    ],
+    "sert": []
+   },
+   "absMinTol": -12,
+   "gddMin": 900,
+   "engineId": "tea",
+   "note": "Yalnızca asidik ve bol yağışlı Doğu Karadeniz toprakları",
+   "harvest": {
+    "ılıman": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "orta": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "sert": []
+   },
+   "waterNeed": 1200,
+   "minAnnualPrecip": 1200
+  },
+  {
+   "key": "yonca",
+   "name": "Yonca",
+   "icon": "🌿",
+   "group": "yem",
+   "method": "tohum",
+   "tuik": [
+    "01.19.10.12.00."
+   ],
+   "windows": {
+    "ılıman": [
+     9,
+     10,
+     3
+    ],
+    "orta": [
+     3,
+     4,
+     8,
+     9
+    ],
+    "sert": [
+     4,
+     5
+    ]
+   },
+   "absMinTol": -30,
+   "gddMin": 600,
+   "harvest": {
+    "ılıman": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "orta": [
+     6,
+     7,
+     8
+    ],
+    "sert": [
+     7,
+     8
+    ]
+   },
+   "waterNeed": 900
+  },
+  {
+   "key": "fig",
+   "name": "Fiğ",
+   "icon": "🌿",
+   "group": "yem",
+   "method": "tohum",
+   "tuik": [
+    "01.19.10.10.01.",
+    "01.19.10.10.02.",
+    "01.19.10.10.03."
+   ],
+   "windows": {
+    "ılıman": [
+     10,
+     11
+    ],
+    "orta": [
+     10,
+     3
+    ],
+    "sert": [
+     4
+    ]
+   },
+   "absMinTol": -15,
+   "gddMin": 400,
+   "harvest": {
+    "ılıman": [
+     4,
+     5
+    ],
+    "orta": [
+     6
+    ],
+    "sert": [
+     7
+    ]
+   },
+   "waterNeed": 350
+  }
+ ]
+}

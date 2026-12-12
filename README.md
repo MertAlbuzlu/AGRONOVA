@@ -12,8 +12,11 @@
 
 1. **Bu ilde ne yetişiyor? (gerçek veri):** TÜİK il bazında bitkisel üretim istatistiklerinden (2023–2024 ortalaması, 204 ürün) her ilin en çok ürettiği ve Türkiye'de öne çıktığı ürünler. Örnek: Giresun → fındık (Türkiye'nin %12'si), Rize → çay (%67), Şanlıurfa → kırmızı mercimek, pamuk, Antep fıstığı (her biri ~%42).
 2. **Şimdi ne ekilir?** Seçilen ay için ekim/dikim önerileri: ilde gerçek üretim + ekim takvimi (ılıman/orta/sert kış) + **Türkiye'nin ithalat açığı** (TÜİK denge tabloları: soya %4, ayçiçeği %67, badem %72, pirinç %77, mısır %85 kendine yeterlilik) + 2050 iklim riski. Amaç: çiftçiyi kalkındırmak ve dışarıdan alımı azaltmak.
-3. **Canlı Türkiye ısı haritası:** 81 ilin anlık sıcaklık, hissedilen sıcaklık ve nem verisi, su dengesi (yağış − buharlaşma) ve 2050'ye kadar beklenen ısınma katmanları.
-4. **AGRI BRAIN otonom karar döngüsü:**
+3. **Ürün uygunluk analizi (il seçilince):** Katalogdaki 43 ürünün her biri il için **YEŞİL (yetişir)** veya **KIRMIZI (yetişmez)** olarak sınıflanır, seviye **Yüksek / Orta / Düşük** ve gerekçesiyle. Haritanın altında **öne çıkan ilk 4 ürün** kartları, sağda yeşil/kırmızı listeler ve seçilen ürünün detayı: su dengesi (ihtiyaç, sezondaki etkili yağış, sulama m³/ha, düzenleme önerileri) ve 12 aylık **ekim/dikim – hasat takvimi**.
+   - Kural: TÜİK'te ilde üretim varsa YEŞİL (Türkiye payı ≥ %1 veya ≥ 1.000 t ise Yüksek); yoksa iklim sınırları (kış soğuğu, sıcaklık birikimi, yağış, ekim takvimi) aşılıyorsa KIRMIZI/Düşük, aşılmıyorsa YEŞİL/Orta ("yeni fırsat").
+   - Yeni ürün eklemek için sadece `public/data/catalog.json`'a bir kayıt eklemek yeterli; kod değişmez.
+4. **Canlı Türkiye ısı haritası:** 81 ilin anlık sıcaklık, hissedilen sıcaklık ve nem verisi, su dengesi (yağış − buharlaşma) ve 2050'ye kadar beklenen ısınma katmanları.
+5. **AGRI BRAIN otonom karar döngüsü:**
 
 | Adım | Ne yapar |
 |---|---|
@@ -76,8 +79,11 @@ Yapay zekâ modu için uygulamada **⚙️ Ayarlar** menüsünden bir Claude API
 
 ```
 src/
-  data/crops.ts        16 ürün: FAO-56 Kc, evre süreleri, FAO-33 Ky, iklim aralıkları
+  data/crops.ts        16 ürün: FAO-56 Kc, evre süreleri, FAO-33 Ky, iklim aralıkları (sulama/verim modeli)
+  data/catalog.ts      Ürün kataloğu tipleri (veri: public/data/catalog.json)
+  domain/              İl profili: sınıflandırma (suitability), su dengesi (water), takvim (calendar), seçim durumu (profile) + testler
   engine/engine.ts     Uygunluk, büyüme evresi, su dengesi, verim, gübre (saf fonksiyonlar)
+  engine/planting.ts   TÜİK üretimi + ekim takvimi + ithalat açığından aylık öneri
   engine/engine.test.ts
   services/live.ts     Open-Meteo, SoilGrids, önbellek
   ai/agent.ts          Otonom döngü: Claude kararı, kural tabanlı yedek, güvenlik denetimi

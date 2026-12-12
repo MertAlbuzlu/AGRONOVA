@@ -25,7 +25,11 @@ export async function loadProvinces(): Promise<{ provinces: Province[]; source: 
   return res.json();
 }
 
-export const loadAgri = (): Promise<import("../engine/planting").AgriData> => fetch(`${import.meta.env.BASE_URL}data/agri.json`).then((r) => r.json());
+export async function loadAgri(): Promise<import("../engine/planting").AgriData> {
+  const get = (f: string) => fetch(`${import.meta.env.BASE_URL}data/${f}`).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
+  const [agri, catalog] = await Promise.all([get("agri.json"), get("catalog.json")]);
+  return { ...agri, catalog: catalog.crops };
+}
 
 export function currentWeather(ps: Province[]) {
   const lat = ps.map((p) => p.lat).join(","), lon = ps.map((p) => p.lon).join(",");

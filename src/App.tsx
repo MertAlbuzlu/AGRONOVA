@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import MapView, { LAYERS, type LayerId } from "./components/MapView";
 import Panel from "./components/Panel";
 import SettingsDialog, { loadSettings } from "./components/SettingsDialog";
 import { currentWeather, loadAgri, loadProvinces, type Current, type Live, type Province } from "./services/live";
 import { ImportGap } from "./components/LocalAgri";
 import type { AgriData } from "./engine/planting";
+import { buildProvinceProfile, selectionReducer } from "./domain/profile";
+import { Top4Strip } from "./components/ProductViews";
 import "./App.css";
 
 export default function App() {
@@ -12,7 +14,6 @@ export default function App() {
   const [weather, setWeather] = useState<Live<Current[]> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [layer, setLayer] = useState<LayerId>("temp");
-  const [selected, setSelected] = useState<number | null>(null);
   const [settings, setSettings] = useState(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [agri, setAgri] = useState<AgriData | null>(null);
@@ -31,12 +32,35 @@ export default function App() {
     return () => clearInterval(t);
   }, [provinces]);
 
+  // One selection state: picking a province (map, list or dropdown) resets the product to that province's best match.
+  const [sel, dispatch] = useReducer(selectionReducer, { province: null, product: null });
+  const profileFor = useCallback((name: string) => {
+    const p = provinces?.find((x) => x.name === name);
+    return agri && p?.climate ? buildProvinceProfile(agri, name, p.climate) : null;
+  }, [agri, provinces]);
+  const profile = useMemo(() => (sel.province ? profileFor(sel.province) : null), [sel.province, profileFor]);
+  const selected = provinces && sel.province ? provinces.findIndex((p) => p.name === sel.province) : null;
+  const setSelected = (id: number | null) => {
+    const name = id == null || !provinces ? null : provinces[id].name;
+    dispatch({ type: "province", province: name, profile: name ? profileFor(name) : null });
+  };
+  useEffect(() => { // data that arrives after the click still selects the best product
+    if (profile && !sel.product) dispatch({ type: "product", product: profile.top4Products[0] });
+  }, [profile, sel.product]);
+  const sortedNames = useMemo(() => (provinces ?? []).map((p) => p.name).sort((a, b) => a.localeCompare(b, "tr")), [provinces]);
+
   const hottest = weather && provinces ? provinces.map((p, i) => ({ p, c: weather.data[i] })).sort((a, b) => b.c.temp - a.c.temp) : null;
 
   return (
     <div className="app">
       <header className="topbar">
         <div className="brand"><span className="logo">🧠</span><div><h1>AGRI BRAIN</h1><p>Yapay zekâ ile iklime dayanıklı tarım · Türkiye</p></div></div>
+        <label className="ilsec">İl seçimi
+          <select value={sel.province ?? ""} onChange={(e) => setSelected(e.target.value ? provinces!.findIndex((p) => p.name === e.target.value) : null)}>
+            <option value="">Türkiye geneli</option>
+            {sortedNames.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
         <nav className="layers" aria-label="Harita katmanı">
           {(Object.keys(LAYERS) as LayerId[]).map((k) => (
             <button key={k} className={layer === k ? "active" : ""} onClick={() => setLayer(k)} aria-pressed={layer === k}>{LAYERS[k].label}</button>
@@ -51,16 +75,19 @@ export default function App() {
       {error && <p className="error banner" role="alert">{error}</p>}
 
       <main className={`main ${selected != null ? "with-panel" : ""}`}>
-        {provinces ? (
-          <MapView provinces={provinces} agri={agri} current={weather?.data ?? null} layer={layer} selected={selected} onSelect={setSelected} />
-        ) : <div className="loading">Harita yükleniyor…</div>}
+        <div className="mapcol">
+          {provinces ? (
+            <MapView provinces={provinces} agri={agri} current={weather?.data ?? null} layer={layer} selected={selected} onSelect={setSelected} />
+          ) : <div className="loading">Harita yükleniyor…</div>}
+          {profile && <Top4Strip profile={profile} selected={sel.product} onSelect={(k) => dispatch({ type: "product", product: k })} />}
+        </div>
         {provinces && selected != null && !provinces[selected].climate ? (
           <aside className="panel">
             <div className="panel-head"><h2>{provinces[selected].name}</h2><button className="icon-btn" onClick={() => setSelected(null)} aria-label="Paneli kapat">✕</button></div>
             <p className="card">İklim verisi (NASA POWER geçmiş ve CMIP6 2050 projeksiyonu) hazırlanıyor. Ürün önerileri ve AGRI BRAIN kararları veri gelince açılacak.</p>
           </aside>
         ) : provinces && selected != null ? (
-          <Panel province={{ ...provinces[selected], climate: provinces[selected].climate! }} current={weather?.data[selected] ?? null} settings={settings} agri={agri} onClose={() => setSelected(null)} />
+          <Panel province={{ ...provinces[selected], climate: provinces[selected].climate! }} current={weather?.data[selected] ?? null} settings={settings} agri={agri} profile={profile} product={sel.product} onSelectProduct={(k) => dispatch({ type: "product", product: k })} onClose={() => setSelected(null)} />
         ) : (
           hottest && (
             <aside className="panel intro">

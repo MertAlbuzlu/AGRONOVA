@@ -1,6 +1,6 @@
 // "What grows here and what can I plant now?" — joins real TÜİK production, the planting calendar,
 // national self-sufficiency (import gap) and the province climate.
-import { CATALOG, type CatalogCrop, type Regime } from "../data/catalog";
+import type { CatalogCrop, Regime } from "../data/catalog";
 import type { ClimateSummary } from "./engine";
 
 export interface AgriData {
@@ -8,6 +8,7 @@ export interface AgriData {
   crops: Record<string, { name: string; total: number }>;
   balance: Record<string, { name: string; self: Record<string, number>; imp: Record<string, number> }>;
   provinces: Record<string, Record<string, number>>;
+  catalog: CatalogCrop[]; // public/data/catalog.json, attached by loadAgri
 }
 
 export const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
@@ -61,7 +62,7 @@ export function topByTon(data: AgriData, province: string, n = 6): LocalCrop[] {
 
 // Province share (%) of national production for an engine crop id (data/crops.ts), via the catalogue.
 export function localShare(data: AgriData, province: string, engineId: string): number {
-  const c = CATALOG.find((x) => x.engineId === engineId);
+  const c = data.catalog.find((x) => x.engineId === engineId);
   if (!c) return 0;
   const mine = data.provinces[province] ?? {};
   const ton = c.tuik.reduce((s, k) => s + (mine[k] ?? 0), 0);
@@ -88,7 +89,7 @@ export function recommend(data: AgriData, province: string, now: ClimateSummary,
   const regime = regimeOf(now);
   const mine = data.provinces[province] ?? {};
   const out: Recommendation[] = [];
-  for (const crop of CATALOG) {
+  for (const crop of data.catalog) {
     const window = crop.windows[regime];
     const ahead = [0, 1, 2, 3].map((d) => ((month - 1 + d) % 12) + 1).find((m) => window.includes(m));
     if (ahead === undefined) continue;

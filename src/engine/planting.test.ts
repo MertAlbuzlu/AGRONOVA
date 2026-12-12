@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { recommend, regimeOf, specialties, type AgriData } from "./planting";
 
-const agri: AgriData = JSON.parse(fs.readFileSync("public/data/agri.json", "utf8"));
+const agri: AgriData = { ...JSON.parse(fs.readFileSync("public/data/agri.json", "utf8")), catalog: JSON.parse(fs.readFileSync("public/data/catalog.json", "utf8")).crops };
 const provs = JSON.parse(fs.readFileSync("public/data/provinces.json", "utf8")).provinces as { name: string; climate: { now: any; y2050: any } }[];
 const clim = (n: string) => provs.find((p) => p.name === n)!.climate;
 const DEC = 12;

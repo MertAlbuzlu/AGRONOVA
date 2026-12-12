@@ -5,6 +5,8 @@ import { askAgent, buildContext, decideWithClaude, decideWithRules, guard, type 
 import { forecast, soil, weatherText, type Current, type Province } from "../services/live";
 import ForecastChart from "./ForecastChart";
 import LocalAgri from "./LocalAgri";
+import { ProductSidebar } from "./ProductViews";
+import type { ProvinceProfile } from "../domain/profile";
 import { localShare, recommend, topByTon, type AgriData } from "../engine/planting";
 import type { Settings } from "./SettingsDialog";
 
@@ -22,7 +24,7 @@ interface LogEntry { time: string; text: string }
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) : "—");
 const TYPE_ICON: Record<Decision["tur"], string> = { sulama: "💧", gübre: "🧪", koruma: "🛡️", ürün: "🌱", izleme: "👁️" };
 
-export default function Panel({ province, current, settings, agri, onClose }: { province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; onClose: () => void }) {
+export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onClose }: { province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
   const rankedNow = useMemo(() => rankCrops(province.climate.now), [province]);
   const rankedFut = useMemo(() => rankCrops(province.climate.y2050), [province]);
   const [cropId, setCropId] = useState(rankedNow[0].crop.id);
@@ -117,6 +119,9 @@ export default function Panel({ province, current, settings, agri, onClose }: { 
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Paneli kapat">✕</button>
       </header>
+
+      {profile && <ProductSidebar profile={profile} selected={product} onSelect={onSelectProduct}
+        onPlan={(id) => { setCropId(id); document.getElementById("agri-brain")?.scrollIntoView({ behavior: "smooth" }); }} />}
 
       {agri ? (
         <LocalAgri agri={agri} province={province.name} climate={province.climate} selected={cropId}
