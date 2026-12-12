@@ -53,8 +53,10 @@ export default function MapView({ provinces, current, layer, selected, onSelect 
 
   useEffect(() => {
     const map = L.map(el.current!, { zoomControl: true, attributionControl: true, minZoom: 5, maxZoom: 9, zoomSnap: 0.25 });
-    map.attributionControl.setPrefix(false).addAttribution("Sınırlar: geoBoundaries / OSM · Hava: Open-Meteo");
+    map.attributionControl.setPrefix(false).addAttribution("Sınırlar: geoBoundaries / OSM · Hava: Open-Meteo · İklim: NASA POWER, Dünya Bankası CMIP6");
+    let disposed = false; // StrictMode mounts twice: ignore the fetch of a removed map
     fetch(`${import.meta.env.BASE_URL}data/provinces.geojson`).then((r) => r.json()).then((fc) => {
+      if (disposed) return;
       geo.current = L.geoJSON(fc, {
         style: (f) => style(f!.properties.id),
         onEachFeature: (f, layer) => {
@@ -71,7 +73,7 @@ export default function MapView({ provinces, current, layer, selected, onSelect 
     });
     const ro = new ResizeObserver(() => map.invalidateSize());
     ro.observe(el.current!);
-    return () => { ro.disconnect(); map.remove(); };
+    return () => { disposed = true; ro.disconnect(); map.remove(); };
   }, []);
 
   useEffect(() => {

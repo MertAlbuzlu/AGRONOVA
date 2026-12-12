@@ -65,7 +65,7 @@ export default function App() {
               <ol className="rank">{hottest.slice(0, 5).map(({ p, c }) => <li key={p.id}><button className="link" onClick={() => setSelected(p.id)}>{p.name}</button> <b>{c.temp.toFixed(1)}°C</b></li>)}</ol>
               <h3>Şu an en soğuk 5 il</h3>
               <ol className="rank">{hottest.slice(-5).reverse().map(({ p, c }) => <li key={p.id}><button className="link" onClick={() => setSelected(p.id)}>{p.name}</button> <b>{c.temp.toFixed(1)}°C</b></li>)}</ol>
-              <p className="muted small">Kaynaklar: Open-Meteo (anlık hava, ERA5 2022–2025, CMIP6 2046–2050), ISRIC SoilGrids, geoBoundaries/OSM, FAO-56, FAO-33.</p>
+              <p className="muted small">Kaynaklar: Open-Meteo (anlık hava ve tahmin), NASA POWER (2022–2025 iklim), Dünya Bankası CMIP6 SSP2-4.5 (2040–2059), ISRIC SoilGrids, geoBoundaries/OSM, FAO-56, FAO-33.</p>
             </aside>
           )
         )}

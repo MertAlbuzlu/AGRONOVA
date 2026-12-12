@@ -1,7 +1,8 @@
 // Builds public/data/*.json from real open data. Run: node scripts/prepare-data.mjs <path-to-geoBoundaries-TUR-ADM1_simplified.geojson>
-// 1) Province shapes (geoBoundaries, CC BY-SA 2.0 / OSM) -> rounded + centroid
-// 2) Climate normals 2022-2025 (Open-Meteo Historical / ERA5) per province
-// 3) 2046-2050 projection (Open-Meteo Climate API, CMIP6 EC_Earth3P_HR) per province
+// 1) Province shapes: geoBoundaries TUR ADM1 (OSM, CC BY-SA 2.0) -> rounded + centroid
+// 2) Climate normals 2022-2025: NASA POWER daily (T2M_MAX, T2M_MIN, PRECTOTCORR); ET0 by FAO-56 Hargreaves (eq. 52)
+// 3) 2050 projection: delta-change method. World Bank CCKP CMIP6 multi-model median, SSP2-4.5,
+//    monthly change 2040-2059 vs 1995-2014 (tasmax/tasmin additive, precipitation ratio) applied to the same daily series.
 import fs from "node:fs";
 
 const src = process.argv[2];
@@ -34,57 +35,58 @@ const provinces = geo.features.map((f, i) => {
   const [lat, lon] = centroid(f.geometry);
   return { id: i, name: f.properties.shapeName, iso: f.properties.shapeISO, lat, lon };
 });
-const shapes = {
+fs.writeFileSync(`${out}/provinces.geojson`, JSON.stringify({
   type: "FeatureCollection",
   features: geo.features.map((f, i) => ({
     type: "Feature",
     properties: { id: i, name: f.properties.shapeName },
     geometry: { type: f.geometry.type, coordinates: roundCoords(f.geometry.coordinates) },
   })),
-};
-fs.writeFileSync(`${out}/provinces.geojson`, JSON.stringify(shapes));
+}));
 console.log("shapes ok", provinces.length);
-// Write the province list right away so the app (live map) works before the climate fetch finishes.
-if (!fs.existsSync(`${out}/provinces.json`))
-  fs.writeFileSync(`${out}/provinces.json`, JSON.stringify({ source: "geoBoundaries TUR ADM1 (OSM, CC BY-SA 2.0)", generated: new Date().toISOString().slice(0, 10), provinces: provinces.map((p) => ({ ...p, climate: null })) }));
 
 const sleep = (ms) => new Promise((s) => setTimeout(s, ms));
 async function getJson(url) {
-  for (let t = 0; t < 24; t++) {
-    let status = 0;
+  for (let t = 0; t < 8; t++) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(90000) });
       if (res.ok) return res.json();
-      status = res.status;
-      console.warn(new Date().toLocaleTimeString(), status, await res.text());
+      console.warn(new Date().toLocaleTimeString(), res.status, (await res.text()).slice(0, 200));
     } catch (e) {
-      console.warn(new Date().toLocaleTimeString(), "network", e.cause?.code ?? e.message); // DNS/timeout: retry, don't crash
+      console.warn(new Date().toLocaleTimeString(), "network", e.cause?.code ?? e.message); // retry, don't crash
     }
-    await sleep(status === 429 ? 10 * 60000 : 30000);
+    await sleep(10000 * (t + 1));
   }
   throw new Error("failed " + url);
 }
 
-// Summaries from daily arrays.
-function summarize(d, years) {
-  const n = d.time.length;
+// FAO-56 eq. 21: extraterrestrial radiation Ra (MJ m-2 day-1).
+function ra(latDeg, doy) {
+  const phi = (latDeg * Math.PI) / 180;
+  const dr = 1 + 0.033 * Math.cos((2 * Math.PI * doy) / 365);
+  const d = 0.409 * Math.sin((2 * Math.PI * doy) / 365 - 1.39);
+  const ws = Math.acos(-Math.tan(phi) * Math.tan(d));
+  return ((24 * 60) / Math.PI) * 0.082 * dr * (ws * Math.sin(phi) * Math.sin(d) + Math.cos(phi) * Math.cos(d) * Math.sin(ws));
+}
+// FAO-56 eq. 52 (Hargreaves), mm/day.
+const hargreaves = (tx, tn, raMJ) => Math.max(0, 0.0023 * ((tx + tn) / 2 + 17.8) * Math.sqrt(Math.max(0, tx - tn)) * 0.408 * raMJ);
+
+// days: [{ month (1-12), doy, tx, tn, p }]
+function summarize(days, lat, years) {
   let tsum = 0, p = 0, et0 = 0, gdd = 0, frost = 0, hot = 0, minT = 99;
-  for (let i = 0; i < n; i++) {
-    const tx = d.temperature_2m_max[i], tn = d.temperature_2m_min[i];
-    if (tx == null || tn == null) continue;
-    const tm = (tx + tn) / 2;
-    tsum += tm; p += d.precipitation_sum[i] ?? 0;
-    if (d.et0_fao_evapotranspiration) et0 += d.et0_fao_evapotranspiration[i] ?? 0;
+  for (const d of days) {
+    const tm = (d.tx + d.tn) / 2;
+    tsum += tm; p += d.p; et0 += hargreaves(d.tx, d.tn, ra(lat, d.doy));
     gdd += Math.max(0, tm - 10);
-    if (tn < 0) frost++;
-    if (tx >= 35) hot++;
-    minT = Math.min(minT, tn);
+    if (d.tn < 0) frost++;
+    if (d.tx >= 35) hot++;
+    minT = Math.min(minT, d.tn);
   }
   const k = 1 / years;
   return {
-    meanTemp: +(tsum / n).toFixed(1),
+    meanTemp: +(tsum / days.length).toFixed(1),
     annualPrecip: Math.round(p * k),
-    annualEt0: d.et0_fao_evapotranspiration ? Math.round(et0 * k) : null,
+    annualEt0: Math.round(et0 * k),
     gdd10: Math.round(gdd * k),
     frostDays: Math.round(frost * k),
     hotDays: Math.round(hot * k),
@@ -92,36 +94,45 @@ function summarize(d, years) {
   };
 }
 
-// Resumable: finished batches are kept in a cache file (Open-Meteo free tier has an hourly limit).
-const cacheFile = process.env.CLIMATE_CACHE ?? "scripts/.climate-cache.json";
-const climate = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, "utf8")) : {};
-const batch = 10;
-for (let i = 0; i < provinces.length; i += batch) {
-  const b = provinces.slice(i, i + batch);
-  if (b.every((p) => climate[p.id])) continue;
-  const lat = b.map((p) => p.lat).join(","), lon = b.map((p) => p.lon).join(",");
-  const hist = await getJson(
-    `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=2022-01-01&end_date=2025-12-31&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,et0_fao_evapotranspiration&timezone=Europe%2FIstanbul`
+// CMIP6 monthly deltas for Türkiye (World Bank CCKP).
+const cckp = (period) =>
+  getJson(`https://cckpapi.worldbank.org/cckp/v1/cmip6-x0.25_climatology_tasmax,tasmin,pr_climatology_monthly_${period}_ensemble_all_mean/TUR?_format=json`).then((j) => j.data);
+const [base, fut] = await Promise.all([cckp("1995-2014_median_historical"), cckp("2040-2059_median_ssp245")]);
+const monthly = (d, v) => Object.keys(d[v].TUR).sort().map((k) => d[v].TUR[k]);
+const [bx, bn, bp] = ["tasmax", "tasmin", "pr"].map((v) => monthly(base, v));
+const [fx, fn, fp] = ["tasmax", "tasmin", "pr"].map((v) => monthly(fut, v));
+const delta = bx.map((_, m) => ({ dx: fx[m] - bx[m], dn: fn[m] - bn[m], pr: bp[m] > 0 ? fp[m] / bp[m] : 1 }));
+console.log("cmip6 deltas", delta.map((d, m) => `${m + 1}:+${d.dx.toFixed(1)}/${Math.round((d.pr - 1) * 100)}%`).join(" "));
+
+const YEARS = 4;
+async function climateFor(p) {
+  const j = await getJson(
+    `https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX,T2M_MIN,PRECTOTCORR&community=AG&longitude=${p.lon}&latitude=${p.lat}&start=20220101&end=20251231&format=JSON`
   );
-  await sleep(4000);
-  const fut = await getJson(
-    `https://climate-api.open-meteo.com/v1/climate?latitude=${lat}&longitude=${lon}&start_date=2046-01-01&end_date=2050-12-31&models=EC_Earth3P_HR&daily=temperature_2m_max,temperature_2m_min,precipitation_sum`
-  );
-  const ha = Array.isArray(hist) ? hist : [hist], fa = Array.isArray(fut) ? fut : [fut];
-  b.forEach((p, j) => {
-    climate[p.id] = { now: summarize(ha[j].daily, 4), y2050: summarize(fa[j].daily, 5) };
+  const P = j.properties.parameter;
+  const days = Object.keys(P.T2M_MAX).flatMap((k) => {
+    const tx = P.T2M_MAX[k], tn = P.T2M_MIN[k], pr = P.PRECTOTCORR[k];
+    if (tx <= -999 || tn <= -999 || pr <= -999) return []; // NASA POWER fill value
+    const date = new Date(Date.UTC(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6, 8)));
+    const doy = Math.floor((date - Date.UTC(date.getUTCFullYear(), 0, 0)) / 86400000);
+    return [{ month: date.getUTCMonth(), doy, tx, tn, p: pr }];
   });
-  fs.writeFileSync(cacheFile, JSON.stringify(climate));
-  console.log("climate", i + b.length);
-  await sleep(4000);
+  const future = days.map((d) => ({ ...d, tx: d.tx + delta[d.month].dx, tn: d.tn + delta[d.month].dn, p: d.p * delta[d.month].pr }));
+  return { now: summarize(days, p.lat, YEARS), y2050: summarize(future, p.lat, YEARS) };
 }
 
-fs.writeFileSync(
-  `${out}/provinces.json`,
-  JSON.stringify({
-    source: "geoBoundaries TUR ADM1 (OSM, CC BY-SA 2.0); Open-Meteo ERA5 2022-2025; Open-Meteo CMIP6 EC_Earth3P_HR 2046-2050",
-    generated: new Date().toISOString().slice(0, 10),
-    provinces: provinces.map((p) => ({ ...p, climate: climate[p.id] })),
-  })
-);
+const climate = {};
+const queue = [...provinces];
+await Promise.all(Array.from({ length: 6 }, async () => {
+  for (let p; (p = queue.shift()); ) {
+    climate[p.id] = await climateFor(p);
+    console.log("climate", Object.keys(climate).length, p.name);
+  }
+}));
+
+fs.writeFileSync(`${out}/provinces.json`, JSON.stringify({
+  source: "geoBoundaries TUR ADM1 (OSM, CC BY-SA 2.0); NASA POWER 2022-2025 (ET0: FAO-56 Hargreaves); World Bank CCKP CMIP6 SSP2-4.5 2040-2059 monthly deltas",
+  generated: new Date().toISOString().slice(0, 10),
+  provinces: provinces.map((p) => ({ ...p, climate: climate[p.id] })),
+}));
 console.log("done");

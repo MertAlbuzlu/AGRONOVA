@@ -102,7 +102,7 @@ export default function Panel({ province, current, settings, onClose }: { provin
       </header>
 
       <section className="card">
-        <h3>İklim profili <span className="muted small">(ERA5 2022–2025 → CMIP6 2046–2050)</span></h3>
+        <h3>İklim profili <span className="muted small">(NASA POWER 2022–2025 → CMIP6 SSP2-4.5, 2040–2059)</span></h3>
         <div className="climate-grid">
           {([["Ort. sıcaklık", "meanTemp", "°C"], ["Yıllık yağış", "annualPrecip", "mm"], ["Don günü", "frostDays", "gün"], ["35°C+ gün", "hotDays", "gün"]] as const).map(([l, k, u]) => (
             <div key={k} className="metric"><span className="muted small">{l}</span><b>{province.climate.now[k]} {u}</b><span className="small delta">2050: {province.climate.y2050[k]} {u}</span></div>
@@ -152,7 +152,7 @@ export default function Panel({ province, current, settings, onClose }: { provin
           <ol className="steps">
             {STEPS.map((s, i) => (
               <li key={s} className={i < step ? "done" : i === step ? "now" : ""}>
-                <b>{s}</b><span className="small muted">{STEP_INFO[i]}</span>
+                <b>{s}</b><span className="small muted">{i === 2 && !settings.apiKey ? "Kural tabanlı motor karar veriyor (yapay zekâ için ayarlardan API anahtarı girin)" : STEP_INFO[i]}</span>
               </li>
             ))}
           </ol>

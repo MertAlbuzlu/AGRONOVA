@@ -31,8 +31,8 @@
 | Veri | Kaynak | Nasıl |
 |---|---|---|
 | Anlık hava (81 il), 16 günlük tahmin, ET₀, toprak nemi | [Open-Meteo Forecast API](https://open-meteo.com/) | Canlı, tarayıcıdan |
-| İklim normalleri 2022–2025 | Open-Meteo Historical (ERA5) | `npm run data` ile üretilir |
-| 2046–2050 iklim projeksiyonu | Open-Meteo Climate API (CMIP6, EC_Earth3P_HR) | `npm run data` ile üretilir |
+| İklim normalleri 2022–2025 (günlük sıcaklık, yağış; ET₀ FAO-56 Hargreaves ile) | [NASA POWER](https://power.larc.nasa.gov/) | `npm run data` ile üretilir |
+| 2050 iklim projeksiyonu | [Dünya Bankası İklim Portalı](https://climateknowledgeportal.worldbank.org/) CMIP6 çok-model medyanı, SSP2-4.5, 2040–2059 ile 1995–2014 arasındaki aylık fark (delta yöntemi) | `npm run data` ile üretilir |
 | Toprak: kil, kum, organik karbon | [ISRIC SoilGrids](https://soilgrids.org/) | Canlı (veri yoksa varsayılan tınlı toprak) |
 | İl sınırları | [geoBoundaries](https://www.geoboundaries.org/) (OSM, CC BY-SA 2.0) | Tek seferlik |
 | Bitki katsayıları, su–verim ilişkisi | FAO-56, FAO-33, FAO ECOCROP | `src/data/crops.ts` |

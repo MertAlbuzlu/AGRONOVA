@@ -27,7 +27,11 @@ export function suitability(crop: Crop, c: ClimateSummary): Suitability {
   const [lo, hi] = crop.tMean;
   if (c.meanTemp < lo) { s *= clamp(1 - (lo - c.meanTemp) * 0.2, 0, 1); limits.push(`ortalama sıcaklık düşük (${c.meanTemp}°C)`); }
   if (c.meanTemp > hi) { s *= clamp(1 - (c.meanTemp - hi) * 0.2, 0, 1); limits.push(`ortalama sıcaklık yüksek (${c.meanTemp}°C)`); }
-  if (c.absMin < crop.absMinTol) { s *= 0.25; limits.push(`don riski (en düşük ${c.absMin}°C)`); }
+  // Optimum in the middle of the range: edges score up to 15% lower.
+  const mid = (lo + hi) / 2, half = (hi - lo) / 2;
+  s *= 1 - 0.15 * clamp(Math.abs(c.meanTemp - mid) / half, 0, 1);
+  if (c.absMin < crop.absMinTol) { s *= clamp(1 - (crop.absMinTol - c.absMin) * 0.1, 0.2, 1); limits.push(`don riski (en düşük ${c.absMin}°C)`); }
+  if (c.annualPrecip > crop.rainMax) { s *= clamp(1 - (c.annualPrecip - crop.rainMax) / crop.rainMax, 0.3, 1); limits.push(`aşırı yağış (${c.annualPrecip} mm), hastalık riski`); }
   if (c.hotDays > crop.hotDaysMax) { s *= clamp(1 - (c.hotDays - crop.hotDaysMax) / 60, 0.2, 1); limits.push(`aşırı sıcak gün sayısı ${c.hotDays}/yıl`); }
   if (c.gdd10 < crop.gddMin) { s *= clamp(c.gdd10 / crop.gddMin, 0, 1) ** 1.5; limits.push(`yetersiz sıcaklık birikimi (${c.gdd10} GDD)`); }
   const needsIrrigation = c.annualPrecip < crop.rainMin;
@@ -108,9 +112,9 @@ export function planIrrigation(crop: Crop, soil: Soil, days: DayWeather[], soilM
     if (st.inSeason) seasonDays++;
     return { ...d, kc: +st.kc.toFixed(2), etc: +etc.toFixed(1), pe: +pe.toFixed(1), depletion: +dr.toFixed(1), irrigation: +irrigation.toFixed(1), stage: st.stage };
   });
-  // Traditional baseline: surface (salma) irrigation every 7 days ~60 mm, but never less than the
-  // same crop need delivered at surface efficiency 0.5.
-  const traditionalGross = seasonDays > 0 ? Math.max(Math.ceil(seasonDays / 7) * 60, totalNet / EFFICIENCY.salma) : 0;
+  // Traditional baseline, only when the crop actually needs irrigation in this window: surface (salma)
+  // irrigation every 7 days ~60 mm, never less than the same need delivered at surface efficiency 0.5.
+  const traditionalGross = totalNet > 0 ? Math.max(Math.ceil(seasonDays / 7) * 60, totalNet / EFFICIENCY.salma) : 0;
   const totalGross = totalNet / eff;
   return {
     days: out, taw: +taw.toFixed(0), raw: +raw.toFixed(0),

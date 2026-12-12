@@ -50,6 +50,7 @@ describe("irrigation + yield", () => {
   it("no irrigation out of season", () => {
     const p = planIrrigation(maize, DEFAULT_SOIL, hotDry(16, "2026-12-01"), null, "damla");
     expect(p.totalNet).toBe(0);
+    expect(p.savedM3PerHa).toBe(0); // no fake savings when nothing needs irrigating
   });
 });
 
