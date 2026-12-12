@@ -58,6 +58,18 @@ export function forecast(p: Province) {
   );
 }
 
+/** Next 48 hours, hourly: temperature, humidity, wind, precipitation probability and amount (for the operation window). */
+export function hourly48(p: Province) {
+  return cachedFetch<import("../modules/agriRiskService").HourWeather[]>(
+    `om-h48-${p.id}`,
+    `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation_probability,precipitation&forecast_hours=48&timezone=Europe%2FIstanbul`,
+    (j) => j.hourly.time.map((time: string, i: number) => ({
+      time, temp: j.hourly.temperature_2m[i], humidity: j.hourly.relative_humidity_2m[i], wind: j.hourly.wind_speed_10m[i],
+      precipProb: j.hourly.precipitation_probability?.[i] ?? null, precip: j.hourly.precipitation?.[i] ?? 0,
+    }))
+  );
+}
+
 export async function soil(p: Province): Promise<Soil> {
   try {
     const live = await cachedFetch<Soil>(

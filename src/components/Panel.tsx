@@ -10,6 +10,20 @@ import { ProductSidebar } from "./ProductViews";
 import type { ProvinceProfile } from "../domain/profile";
 import { localShare, recommend, topByTon, type AgriData } from "../engine/planting";
 import type { Settings } from "./SettingsDialog";
+import { FEATURES, type OperationType } from "../config/agriRules";
+import type { Dashboard } from "../modules/dashboard";
+import type { Scenario } from "../modules/climateScenarioService";
+import { buildDecisionTrace } from "../modules/aiAdvisorService";
+import { ComparisonPanel, RiskCard, ScenarioSimulator, WaterDroughtCard } from "./DecisionModules";
+
+export type PanelTab = "urunler" | "su" | "ai";
+const PANEL_TABS: [PanelTab, string][] = [["urunler", "⚖️ Karşılaştır & Ürünler"], ["su", "💧 Su, Risk & 2050"], ["ai", "🤖 AI Danışman & Otonom"]];
+export interface ModuleProps {
+  dashboard: Dashboard; tab: PanelTab; onTab: (t: PanelTab) => void;
+  compareKeys: string[]; onCompareKeys: (k: string[]) => void;
+  scenario: Scenario; onScenario: (s: Scenario) => void;
+  operation: OperationType; onOperation: (o: OperationType) => void;
+}
 
 const STEPS = ["Algıla", "Hesapla", "Karar ver", "Denetle", "Uygula"] as const;
 const STEP_INFO = [
@@ -25,7 +39,7 @@ interface LogEntry { time: string; text: string }
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) : "—");
 const TYPE_ICON: Record<Decision["tur"], string> = { sulama: "💧", gübre: "🧪", koruma: "🛡️", ürün: "🌱", izleme: "👁️" };
 
-export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onPlan, layerInfo, onClose }: { onPlan: (cropKey?: string) => void; layerInfo: React.ReactNode; province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
+export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onPlan, layerInfo, onClose, modules: m }: { modules: ModuleProps; onPlan: (cropKey?: string) => void; layerInfo: React.ReactNode; province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
   const rankedNow = useMemo(() => rankCrops(province.climate.now), [province]);
   const rankedFut = useMemo(() => rankCrops(province.climate.y2050), [province]);
   const [cropId, setCropId] = useState(rankedNow[0].crop.id);
@@ -120,15 +134,29 @@ export default function Panel({ province, current, settings, agri, profile, prod
         <button className="icon-btn" onClick={onClose} aria-label="Paneli kapat">✕</button>
       </header>
 
-      {layerInfo}
+      <nav className="ptabs" role="tablist" aria-label="Panel bölümleri">
+        {PANEL_TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={m.tab === k} className={m.tab === k ? "active" : ""} onClick={() => m.onTab(k)}>{l}</button>)}
+      </nav>
 
-      {profile && <ProductSidebar profile={profile} selected={product} onSelect={onSelectProduct} agri={agri} onAiPlan={onPlan}
-        onPlan={(id) => { setCropId(id); document.getElementById("agri-brain")?.scrollIntoView({ behavior: "smooth" }); }} />}
+      {/* All tabs stay mounted (hidden), so switching keeps results, chat and scroll state. */}
+      <div className="ptab" role="tabpanel" hidden={m.tab !== "urunler"}>
+        {FEATURES.cropComparison && <ComparisonPanel result={m.dashboard.comparison} profile={m.dashboard.scenarioResult?.profile ?? profile} keys={m.compareKeys} onKeys={m.onCompareKeys} scenario={m.scenario} />}
 
-      {agri ? (
-        <LocalAgri agri={agri} province={province.name} climate={province.climate} selected={cropId}
-          onPick={(id) => { setCropId(id); document.getElementById("agri-brain")?.scrollIntoView({ behavior: "smooth" }); }} />
-      ) : <p className="muted small">TÜİK üretim verisi yükleniyor…</p>}
+        {profile && <ProductSidebar profile={profile} selected={product} onSelect={onSelectProduct} agri={agri} onAiPlan={onPlan}
+          onPlan={(id) => { setCropId(id); m.onTab("ai"); }} />}
+
+        {layerInfo}
+
+        {agri ? (
+          <LocalAgri agri={agri} province={province.name} climate={province.climate} selected={cropId}
+            onPick={(id) => { setCropId(id); m.onTab("ai"); }} />
+        ) : <p className="muted small">TÜİK üretim verisi yükleniyor…</p>}
+      </div>
+
+      <div className="ptab" role="tabpanel" hidden={m.tab !== "su"}>
+        {FEATURES.waterDrought && <WaterDroughtCard drought={m.dashboard.drought} alt={m.dashboard.alternatives} scenario={m.scenario} onPick={onSelectProduct} />}
+        {(FEATURES.agriRisk || FEATURES.sprayWindow) && <RiskCard report={m.dashboard.risks} spray={m.dashboard.spray} operation={m.operation} onOperation={m.onOperation} cropName={profile && product ? profile.productSuitabilityMap[product]?.crop.name ?? null : null} />}
+        {FEATURES.climateScenario ? <ScenarioSimulator climate={province.climate} scenario={m.scenario} onScenario={m.onScenario} result={m.dashboard.scenarioResult} /> : (
 
       <section className="card">
         <h3>İklim <span className="muted small">(son 4 yıl → 2050 tahmini)</span></h3>
@@ -138,8 +166,10 @@ export default function Panel({ province, current, settings, agri, profile, prod
           ))}
         </div>
       </section>
+        )}
+      </div>
 
-
+      <div className="ptab" role="tabpanel" hidden={m.tab !== "ai"}>
       <section className="card brain" id="agri-brain">
         <h3>🧠 Sulama ve gübre planı (16 gün)</h3>
         <div className="row">
@@ -167,6 +197,13 @@ export default function Panel({ province, current, settings, agri, profile, prod
           </ol>
         )}
         {error && <p className="error" role="alert">{error}</p>}
+        {result && step === 5 && (
+          <div className="trace">
+            <b>🧭 Analiz adımları</b>
+            <ol>{buildDecisionTrace({ province: province.name, weather: current, drought: m.dashboard.drought, comparison: m.dashboard.comparison, alternatives: m.dashboard.alternatives, risks: m.dashboard.risks, mode: result.out.mode, decisions: result.out.kararlar.length }).map((t, i) => <li key={i} className="small">{t}</li>)}</ol>
+            <p className="small muted">Bu adımlar uygulamanın kullandığı veri ve hesaplardır; modelin iç düşünceleri değildir.</p>
+          </div>
+        )}
       </section>
 
       {result && (
@@ -231,6 +268,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
           )}
         </>
       )}
+      </div>
     </aside>
   );
 }

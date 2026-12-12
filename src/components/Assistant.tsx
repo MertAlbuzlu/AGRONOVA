@@ -4,6 +4,10 @@ import { aiChat, aiPlan, planFacts, rulePlan, type ChatMessage, type GrowPlan } 
 import type { ProvinceProfile } from "../domain/profile";
 import type { AgriData } from "../engine/planting";
 import ChatThread, { nowTime, type ThreadMessage } from "./ChatThread";
+import { FEATURES } from "../config/agriRules";
+import { askAdvisor, type AdvisorContext } from "../modules/aiAdvisorService";
+
+const QUICK_PROMPTS = ["Bu ilde hangi iki ürün daha avantajlı?", "Su ihtiyacı daha düşük alternatifler neler?", "Önümüzdeki hafta ekim/ilaçlama için uygun mu?", "Önerdiğin ürünü hangi verilere göre seçtin?"];
 import { loadChatsAsync, newChatId, saveChatsAsync, titleOf, upsertChat, whenText, type SavedChat } from "../ai/chatStore";
 
 interface Props {
@@ -62,9 +66,17 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
     if (!active) return;
     const h: ThreadMessage[] = [...active.messages, { role: "user", content: text, time: nowTime() }];
     const c = put(active, h);
+    const history: ChatMessage[] = h.filter((m) => !m.error).map(({ role, content }) => ({ role, content }));
+    if (FEATURES.aiAdvisor) {
+      // Advisor: Groq with the structured app context and an evidence block; rules when Groq is unavailable. Never throws.
+      setChatBusy(true);
+      const reply = await askAdvisor(apiKey, context(h.filter((m) => m.role === "user").map((m) => m.content)) as AdvisorContext, history);
+      put(c, [...h, { role: "assistant", content: reply.text, time: nowTime(), meta: { source: reply.source, confidence: reply.confidence, evidence: reply.evidence, notice: reply.notice } }]);
+      setChatBusy(false);
+      return;
+    }
     if (!apiKey) { put(c, [...h, { role: "assistant", content: "Sohbet için yapay zekâ bağlantısı gerekiyor: ⚙️ Ayarlar > Yapay zekâ bağlantısı. Bağlantı olmadan da 'Yetiştirme planı' sekmesi çalışır.", time: nowTime(), error: true }]); return; }
     setChatBusy(true);
-    const history: ChatMessage[] = h.filter((m) => !m.error).map(({ role, content }) => ({ role, content }));
     try { put(c, [...h, { role: "assistant", content: await aiChat(apiKey, context(h.filter((m) => m.role === "user").map((m) => m.content)), history), time: nowTime() }]); }
     catch (e2) { put(c, [...h, { role: "assistant", content: `Cevap alınamadı: ${(e2 as Error).message}`, time: nowTime(), error: true }]); }
     setChatBusy(false);
@@ -123,7 +135,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
               <b className="chat-title" title={active.title}>{active.title}</b>
               <button className="small" onClick={startChat} disabled={chatBusy}>＋ Yeni</button>
             </div>
-            <ChatThread className="as-thread" messages={active.messages} busy={chatBusy} onSend={send} placeholder="Sorunuzu yazın…"
+            <ChatThread className="as-thread" messages={active.messages} busy={chatBusy} onSend={send} placeholder="Sorunuzu yazın…" quickPrompts={FEATURES.aiAdvisor ? QUICK_PROMPTS : undefined}
               empty={<>Merhaba! {profile ? <>Şu an <b>{profile.ilId}</b> seçili; </> : null}ekrandaki il ve ürünlere göre cevap veririm.<br />Örnek: "Bu ilde ithalatı azaltacak hangi ürünü ekebilirim?"</>} />
           </div>
         ) : (

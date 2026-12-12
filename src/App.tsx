@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useMemo, useReducer, useState, useRef } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useState, useRef } from "react";
 import MapView from "./components/MapView";
-import Panel from "./components/Panel";
+import Panel, { type PanelTab } from "./components/Panel";
 import SettingsDialog, { loadSettings } from "./components/SettingsDialog";
-import { currentWeather, loadAgri, loadProvinces, type Current, type Live, type Province } from "./services/live";
+import { currentWeather, forecast, hourly48, loadAgri, loadProvinces, type Current, type Live, type Province } from "./services/live";
+import { FEATURES, RULES, type OperationType } from "./config/agriRules";
+import { deriveDashboard } from "./modules/dashboard";
+import { defaultCompareKeys } from "./modules/cropComparisonService";
+import { BASE_SCENARIO, type Scenario } from "./modules/climateScenarioService";
+import type { HourWeather } from "./modules/agriRiskService";
+import type { DayWeather } from "./engine/engine";
+import { KpiStrip } from "./components/DecisionModules";
+import DemoBar from "./components/DemoBar";
 import { ImportGap } from "./components/LocalAgri";
 import type { AgriData } from "./engine/planting";
 import { buildAllProfiles, selectionReducer } from "./domain/profile";
@@ -56,6 +64,26 @@ export default function App() {
     dispatch({ type: "province", province: name, profile: name ? profiles[name] ?? null : null });
   }, [provinces, profiles]);
   useEffect(() => { if (profile && !sel.product) dispatch({ type: "product", product: profile.top4Products[0] }); }, [profile, sel.product]);
+  // Decision modules: comparison set, what-if scenario, operation type, province forecasts, panel tab.
+  const [compareKeys, setCompareKeys] = useState<string[]>([]);
+  const pendingCompare = useRef<string[] | null>(null); // set by the demo before the province switch lands
+  useEffect(() => { setCompareKeys(pendingCompare.current ?? defaultCompareKeys(profile)); pendingCompare.current = null; }, [profile]);
+  const [scenario, setScenarioNow] = useState<Scenario>(BASE_SCENARIO);
+  const [scenarioDebounced, setScenarioDebounced] = useState<Scenario>(BASE_SCENARIO);
+  useEffect(() => { const t = setTimeout(() => setScenarioDebounced(scenario), RULES.scenario.debounceMs); return () => clearTimeout(t); }, [scenario]);
+  const [operation, setOperation] = useState<OperationType>("ilaclama");
+  const [panelTab, setPanelTab] = useState<PanelTab>("urunler");
+  // Forecasts are stored with the province they belong to, so a stale one is never shown for another province.
+  const [fc, setFc] = useState<{ id: number; days: DayWeather[] } | null>(null);
+  const [hr, setHr] = useState<{ id: number; hours: HourWeather[] } | null>(null);
+  useEffect(() => {
+    if (selected == null || selected < 0 || !provinces) return;
+    const p = provinces[selected];
+    forecast(p).then((f) => setFc({ id: selected, days: f.data.days })).catch(() => setFc(null));
+    hourly48(p).then((h) => setHr({ id: selected, hours: h.data })).catch(() => setHr(null));
+  }, [selected, provinces]);
+  const days = fc?.id === selected ? fc.days : null;
+  const hours = hr?.id === selected ? hr.hours : null;
   const sortedNames = useMemo(() => (provinces ?? []).map((p) => p.name).sort((a, b) => a.localeCompare(b, "tr")), [provinces]);
 
   // Picking a single crop on the map also selects it in the panels.
@@ -92,6 +120,31 @@ export default function App() {
   }, [provinces, agri, profiles, layer, productSel, shares]);
   const legend = legendFor(layer, productSel, agri);
 
+  const dashboardRaw = useMemo(() => deriveDashboard({
+    agri, province: selected != null && selected >= 0 && provinces ? provinces[selected] : null, productKey: sel.product, compareKeys,
+    scenario: scenarioDebounced, days, hours, operation, weather: selected != null && weather ? weather.data[selected] ?? null : null, weatherCached: weather?.cached,
+  }), [agri, provinces, selected, sel.product, compareKeys, scenarioDebounced, days, hours, operation, weather]);
+  const dashboard = useDeferredValue(dashboardRaw); // keeps slider dragging smooth
+
+  // Presentation (dark) mode and the jury demo guide.
+  const [dark, setDark] = useState(() => localStorage.getItem("ab-theme") === "dark");
+  useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; localStorage.setItem("ab-theme", dark ? "dark" : "light"); }, [dark]);
+  const [demo, setDemo] = useState<number | null>(null);
+  const demoStep = (i: number) => {
+    setDemo(i);
+    const van = provinces?.findIndex((p) => p.name === "Van") ?? -1;
+    if (i === 0) { setSelected(null); setLayer("water"); setScenarioNow(BASE_SCENARIO); }
+    if (i === 1) { if (van >= 0) setSelected(van); setLayer("temp"); setPanelTab("urunler"); setScenarioNow(BASE_SCENARIO); }
+    if (i === 2) {
+      const keys = ["arpa", "bugday", "sekerpancari"];
+      if (sel.province === "Van") setCompareKeys(keys); else { pendingCompare.current = keys; if (van >= 0) setSelected(van); }
+      dispatch({ type: "product", product: "sekerpancari" }); // after the province action in the same batch, so it is kept
+      setPanelTab("urunler"); setScenarioNow(BASE_SCENARIO);
+    }
+    if (i === 3) { setPanelTab("su"); setScenarioNow({ ...RULES.scenario.demo }); setTimeout(() => document.getElementById("senaryo")?.scrollIntoView({ behavior: "smooth" }), 300); }
+    if (i === 4) { setPanelTab("su"); setTimeout(() => document.getElementById("su")?.scrollIntoView({ behavior: "smooth" }), 300); }
+  };
+
   // What the AI chat sees: the same things the user sees.
   const aiContext = buildChatContext({
     layerLabel: layer === "urun" ? legend.title : WEATHER[layer as WeatherLayerId]?.label,
@@ -122,6 +175,8 @@ export default function App() {
         <div className="top-right">
           <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? `Groq bağlı · ${aiStatus?.model ?? ""}` : "Groq bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
           {weather && <span className={`live ${weather.cached ? "cached" : ""}`} title="Open-Meteo">{weather.cached ? "Önbellek" : "Canlı"} · {new Date(weather.fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
+          {FEATURES.demoMode && <button className={"ghost" + (demo != null ? " active-demo" : "")} onClick={() => (demo == null ? demoStep(0) : setDemo(null))} aria-pressed={demo != null} title="Jüri demo rehberi">🎬 Demo</button>}
+          {FEATURES.darkMode && <button className="ghost" onClick={() => setDark(!dark)} aria-pressed={dark} title="Koyu / sunum modu">{dark ? "☀️" : "🌙"} Sunum</button>}
           <button className="ghost" onClick={() => setSettingsOpen(true)} aria-label="Ayarlar">⚙️</button>
         </div>
       </header>
@@ -131,7 +186,8 @@ export default function App() {
       <main className={`main ${selected != null ? "with-panel" : ""}`}>
         <div className="mapcol">
           {provinces ? (
-            <MapView provinces={provinces} current={weather?.data ?? null} fill={fill} legend={legend} tooltipLines={tooltipLines} selected={selected} onSelect={setSelected} />
+            <>{FEATURES.kpiStrip && dashboard.kpis && sel.province && <KpiStrip kpis={dashboard.kpis} province={sel.province} scenario={scenarioDebounced} highlight={demo === 4} />}
+            <MapView provinces={provinces} current={weather?.data ?? null} fill={fill} legend={legend} tooltipLines={tooltipLines} selected={selected} onSelect={setSelected} /></>
           ) : <div className="loading">Harita yükleniyor…</div>}
           {profile && <Top4Strip profile={profile} selected={sel.product} onSelect={(k) => dispatch({ type: "product", product: k })} />}
         </div>
@@ -142,7 +198,8 @@ export default function App() {
           </aside>
         ) : provinces && selected != null ? (
           <Panel province={{ ...provinces[selected], climate: provinces[selected].climate! }} current={weather?.data[selected] ?? null} settings={aiSettings} agri={agri}
-            profile={profile} product={sel.product} onSelectProduct={(k) => dispatch({ type: "product", product: k })} onPlan={openPlan} layerInfo={layerInfo} onClose={() => setSelected(null)} />
+            profile={profile} product={sel.product} onSelectProduct={(k) => dispatch({ type: "product", product: k })} onPlan={openPlan} layerInfo={layerInfo} onClose={() => setSelected(null)}
+            modules={{ dashboard, tab: panelTab, onTab: setPanelTab, compareKeys, onCompareKeys: setCompareKeys, scenario, onScenario: setScenarioNow, operation, onOperation: setOperation }} />
         ) : (
           <aside className="panel intro">
             <h2>Türkiye tarım haritası</h2>
@@ -153,8 +210,9 @@ export default function App() {
           </aside>
         )}
         <Assistant open={aiOpen} onClose={() => setAiOpen(false)} apiKey={aiKey} agri={agri} profile={profile} product={sel.product}
-          tab={aiTab} onTab={setAiTab} context={(texts) => (provinces && agri ? withMentions(aiContext, texts, { provinces, profiles, weather: weather?.data ?? null, weatherCached: weather?.cached }, agri.catalog) : aiContext)} onOpenSettings={() => setSettingsOpen(true)} />
+          tab={aiTab} onTab={setAiTab} context={(texts) => ({ ...(provinces && agri ? withMentions(aiContext, texts, { provinces, profiles, weather: weather?.data ?? null, weatherCached: weather?.cached }, agri.catalog) : aiContext), ...(FEATURES.aiAdvisor ? dashboard.advisor : {}) })} onOpenSettings={() => setSettingsOpen(true)} />
       </main>
+      {demo != null && <DemoBar step={demo} onStep={(i) => i >= 0 && demoStep(i)} onClose={() => { setDemo(null); setScenarioNow(BASE_SCENARIO); }} />}
       <SettingsDialog open={settingsOpen} value={settings} aiStatus={aiStatus} onAiStatus={setAiStatus} onClose={(s) => { setSettings(s); setSettingsOpen(false); }} />
     </div>
   );

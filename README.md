@@ -89,6 +89,22 @@ Anahtar: https://console.groq.com/keys. Model yapılandırılabilir: Ayarlar'dak
 
 Bağlantı teşhisi (anahtarı yazdırmaz): `node scripts/diag-ai.cjs`
 
+## Karar modülleri
+
+İş mantığı `src/modules/` altında, arayüzden bağımsız saf fonksiyonlardır; arayüz yalnızca `deriveDashboard` çıktısını gösterir. Bütün eşikler, ağırlıklar ve modül anahtarları tek dosyada: `src/config/agriRules.ts`.
+
+| Modül | Ne yapar | Veri |
+|---|---|---|
+| `cropComparisonService` | 2-3 ürünü su, iklim dayanıklılığı, yetiştirme koşulları ve ekim dönemine göre 0-100 puanlar; kazananı tek cümleyle açıklar, eksik veride kesin sonuç vermez | FAO su tüketimi, NASA POWER, TÜİK, katalog takvimi |
+| `waterDroughtService` | Yağış/ET₀ (UNEP kuraklık indeksi) ile kuraklık riski (DUSUK…KRITIK), su dengesi, daha az su isteyen alternatifler ve tasarruf yüzdesi, KPI şeridi | NASA POWER (Hargreaves ET₀), FAO |
+| `agriRiskService` | Ürünün gelişim evresine göre don, aşırı sıcak, şiddetli yağış, kuraklık ve gelişim baskısı uyarıları; 48 saatlik ilaçlama/gübre/ekim penceresi (UYGUN / DIKKATLI / UYGUN_DEGIL) | Open-Meteo 16 günlük ve saatlik tahmin |
+| `climateScenarioService` | Sıcaklık (0…+4 °C) ve yağış (-%40…+%20) kaydırıcıları, Bugün / 2050 (CCKP) / Şiddetli kuraklık ön ayarları; risk altına giren ve dayanıklı ürünler | Mevcut veri + basitleştirilmiş katsayılar (tahmin değil, senaryo) |
+| `aiAdvisorService` | Groq'a yapılandırılmış bağlam (selectedProvince, liveWeather, topCrops, comparisonResult, waterDroughtAnalysis, activeRisks, activeScenario), cevap altında "Kullanılan Veriler ve Analiz Gerekçesi", güven düzeyi, Groq yoksa kural tabanlı cevap, otonom döngünün açıklanabilir adımları | Yukarıdakilerin hepsi |
+
+**Feature flag'ler** (`FEATURES`): cropComparison, waterDrought, agriRisk, sprayWindow, climateScenario, aiAdvisor, kpiStrip, darkMode, demoMode. Kapatılan modülün arayüzü gizlenir ve verisi yapay zekâ bağlamına girmez.
+
+**Arayüz:** il paneli üç sekme (Karşılaştır & Ürünler · Su, Risk & 2050 · AI Danışman & Otonom), haritanın üstünde KPI şeridi, seçili il için amber sınır, 🌙 Sunum (koyu) modu, 🎬 Demo modu (5 adımlı jüri rehberi). Gerçek ve senaryo verisi her yerde ayrı etiketlenir.
+
 ## Mimari
 
 ```

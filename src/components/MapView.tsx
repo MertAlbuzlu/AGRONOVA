@@ -29,7 +29,9 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
 
   const style = (id: number): L.PathOptions => {
     const sel = props.current.selected === id;
-    return { fillColor: props.current.fill(id), fillOpacity: 0.72, color: sel ? "#111111" : "#ffffff", weight: sel ? 3.5 : 0.9, opacity: 0.95 };
+    const any = props.current.selected != null;
+    // Selected province: bright amber outline over a dark halo-like weight; others fade slightly so it stands out.
+    return { fillColor: props.current.fill(id), fillOpacity: sel ? 0.85 : any ? 0.55 : 0.72, color: sel ? "#ffb300" : "#ffffff", weight: sel ? 4.5 : 0.9, opacity: 1 };
   };
 
   const tooltip = (id: number) => {

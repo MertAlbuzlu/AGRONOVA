@@ -2,8 +2,11 @@
 // newest at the bottom with auto-scroll, input pinned below. Enter sends, Shift+Enter adds a line.
 import { useEffect, useRef, useState } from "react";
 import RichText from "./RichText";
+import type { Evidence } from "../modules/aiAdvisorService";
 
-export interface ThreadMessage { role: "user" | "assistant"; content: string; time?: string; error?: boolean }
+/** Where an answer came from and what it was grounded on (shown under AI bubbles). */
+export interface AnswerMeta { source: "ai" | "kural"; confidence: "yüksek" | "orta" | "düşük"; evidence: Evidence; notice: string | null }
+export interface ThreadMessage { role: "user" | "assistant"; content: string; time?: string; error?: boolean; meta?: AnswerMeta }
 
 interface Props {
   messages: ThreadMessage[];
@@ -12,11 +15,12 @@ interface Props {
   placeholder?: string;
   empty?: React.ReactNode; // shown before the first message
   className?: string;
+  quickPrompts?: string[]; // one-click questions above the input; typing stays free
 }
 
 export const nowTime = () => new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
-export default function ChatThread({ messages, busy, onSend, placeholder = "Mesaj yazın", empty, className = "" }: Props) {
+export default function ChatThread({ messages, busy, onSend, placeholder = "Mesaj yazın", empty, className = "", quickPrompts }: Props) {
   const [text, setText] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
   // Scroll only the thread box. When a reply arrives, put your question at the top so question and answer are seen together.
@@ -46,6 +50,7 @@ export default function ChatThread({ messages, busy, onSend, placeholder = "Mesa
               {m.role === "assistant" && <span className="avatar" aria-hidden>🤖</span>}
               <div className={`bubble ${m.role === "user" ? "me" : "ai"} ${m.error ? "error" : ""}`}>
                 <div className="bubble-text">{m.role === "assistant" ? <RichText text={m.content} /> : m.content}</div>
+                {m.meta && <AnswerFooter meta={m.meta} />}
                 {m.time && <div className="bubble-time">{m.time}</div>}
               </div>
             </div>
@@ -58,12 +63,35 @@ export default function ChatThread({ messages, busy, onSend, placeholder = "Mesa
           )}
         </div>
       </div>
+      {quickPrompts && quickPrompts.length > 0 && (
+        <div className="quick" aria-label="Hızlı sorular">
+          {quickPrompts.map((q) => <button key={q} className="chip" disabled={busy} onClick={() => onSend(q)}>{q}</button>)}
+        </div>
+      )}
       <form className="thread-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <textarea value={text} rows={1} placeholder={placeholder} aria-label="Mesaj"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <button className="primary send" disabled={busy || !text.trim()} aria-label="Gönder">➤</button>
       </form>
+    </div>
+  );
+}
+
+function AnswerFooter({ meta }: { meta: AnswerMeta }) {
+  const e = meta.evidence;
+  const groups: [string, string[]][] = [["Meteoroloji ve iklim", e.weather], ["Ürün, su ve karşılaştırma", e.crops], ["Aktif riskler ve operasyon", e.risks], ["Eksik veriler", e.missing]];
+  return (
+    <div className="answer-meta">
+      <span className={`src-badge ${meta.source}`}>{meta.source === "ai" ? "🤖 Yapay zekâ (Groq)" : "📐 Kural tabanlı"}</span>
+      <span className={`conf ${meta.confidence}`}>Güven: {meta.confidence}</span>
+      {meta.notice && <p className="small notice">{meta.notice}</p>}
+      <details>
+        <summary>Kullanılan Veriler ve Analiz Gerekçesi</summary>
+        <p className="small"><b>Kaynaklar:</b> {e.sources.length ? e.sources.join(", ") : "—"}</p>
+        {groups.filter(([, xs]) => xs.length).map(([t, xs]) => <div key={t}><b className="small">{t}</b><ul className="small">{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>)}
+        {e.scenario && <p className="small"><b>Senaryo:</b> {e.scenario}</p>}
+      </details>
     </div>
   );
 }
