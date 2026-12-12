@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState, useRef } from "react";
 import MapView from "./components/MapView";
 import Panel from "./components/Panel";
 import SettingsDialog, { loadSettings } from "./components/SettingsDialog";
@@ -11,7 +11,7 @@ import { Top4Strip } from "./components/ProductViews";
 import ProductPicker from "./components/ProductPicker";
 import LayerInfo from "./components/LayerInfo";
 import Assistant from "./components/Assistant";
-import { buildChatContext } from "./ai/context";
+import { buildChatContext, withMentions } from "./ai/context";
 import { DESKTOP_KEY, desktopAI, setActiveModel, type AiStatus } from "./ai/bridge";
 import { cropColor, cropScoreRange, GROUP_COLORS, groupShares, legendFor, NO_DATA, scale, shareToT, WEATHER, weatherColor, type LayerId, type ProductSelection, type WeatherLayerId } from "./map/layers";
 import "./App.css";
@@ -59,7 +59,9 @@ export default function App() {
   const sortedNames = useMemo(() => (provinces ?? []).map((p) => p.name).sort((a, b) => a.localeCompare(b, "tr")), [provinces]);
 
   // Picking a single crop on the map also selects it in the panels.
+  const lastWeather = useRef<LayerId>("temp"); // map to go back to when the product map is closed
   const pickProduct = (s: ProductSelection) => {
+    if (layer !== "urun") lastWeather.current = layer;
     setProductSel(s);
     setLayer("urun");
     if (s.kind === "crop" && profile) dispatch({ type: "product", product: s.key });
@@ -115,7 +117,7 @@ export default function App() {
           {(Object.keys(WEATHER) as WeatherLayerId[]).map((k) => (
             <button key={k} className={layer === k ? "active" : ""} onClick={() => setLayer(k)} aria-pressed={layer === k}>{WEATHER[k].label}</button>
           ))}
-          <ProductPicker agri={agri} value={productSel} active={layer === "urun"} onPick={pickProduct} />
+          <ProductPicker agri={agri} value={productSel} active={layer === "urun"} onPick={pickProduct} onClear={() => { setLayer(lastWeather.current); setProductSel(null); }} />
         </nav>
         <div className="top-right">
           <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? `Groq bağlı · ${aiStatus?.model ?? ""}` : "Groq bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
@@ -151,7 +153,7 @@ export default function App() {
           </aside>
         )}
         <Assistant open={aiOpen} onClose={() => setAiOpen(false)} apiKey={aiKey} agri={agri} profile={profile} product={sel.product}
-          tab={aiTab} onTab={setAiTab} context={aiContext} onOpenSettings={() => setSettingsOpen(true)} />
+          tab={aiTab} onTab={setAiTab} context={(texts) => (provinces && agri ? withMentions(aiContext, texts, { provinces, profiles, weather: weather?.data ?? null, weatherCached: weather?.cached }, agri.catalog) : aiContext)} onOpenSettings={() => setSettingsOpen(true)} />
       </main>
       <SettingsDialog open={settingsOpen} value={settings} aiStatus={aiStatus} onAiStatus={setAiStatus} onClose={(s) => { setSettings(s); setSettingsOpen(false); }} />
     </div>

@@ -15,7 +15,7 @@ interface Props {
   product: string | null;
   tab: "plan" | "chat";
   onTab: (t: "plan" | "chat") => void;
-  context: unknown; // what the screen shows, sent to the chat
+  context: (userTexts: string[]) => unknown; // screen data plus provinces/crops named in these messages, sent to the chat
   onOpenSettings: () => void;
 }
 
@@ -65,7 +65,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
     if (!apiKey) { put(c, [...h, { role: "assistant", content: "Sohbet için yapay zekâ bağlantısı gerekiyor: ⚙️ Ayarlar > Yapay zekâ bağlantısı. Bağlantı olmadan da 'Yetiştirme planı' sekmesi çalışır.", time: nowTime(), error: true }]); return; }
     setChatBusy(true);
     const history: ChatMessage[] = h.filter((m) => !m.error).map(({ role, content }) => ({ role, content }));
-    try { put(c, [...h, { role: "assistant", content: await aiChat(apiKey, context, history), time: nowTime() }]); }
+    try { put(c, [...h, { role: "assistant", content: await aiChat(apiKey, context(h.filter((m) => m.role === "user").map((m) => m.content)), history), time: nowTime() }]); }
     catch (e2) { put(c, [...h, { role: "assistant", content: `Cevap alınamadı: ${(e2 as Error).message}`, time: nowTime(), error: true }]); }
     setChatBusy(false);
   }

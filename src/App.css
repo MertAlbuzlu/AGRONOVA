@@ -255,10 +255,10 @@ label.inline select { width: auto; }
 .legend-note { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
 /* Product picker (layer button with every crop) */
-.picker { position: relative; }
+.picker { position: relative; display: flex; align-items: center; gap: 4px; }
 .picker > button { font-size: 13px; padding: 5px 12px; border-radius: 20px; }
 .picker > button.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.picker-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 900; width: min(620px, 92vw); max-height: 70vh; overflow-y: auto;
+.picker-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 900; width: min(620px, 92vw); max-height: 70vh; overflow-y: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .pk-group { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .pk-g { font-weight: 700; font-size: 13px; background: var(--ok-bg); border-color: transparent; margin-bottom: 6px; }
@@ -266,6 +266,9 @@ label.inline select { width: auto; }
 .pk-c { font-size: 12px; padding: 3px 9px; border-radius: 14px; }
 .pk-g.on, .pk-c.on { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
 .pk-note { margin: 0; }
+.pk-head { display: flex; align-items: center; gap: 8px; position: sticky; top: -10px; background: var(--panel); padding: 4px 0 6px; z-index: 1; }
+.pk-head b { flex: 1; }
+.pk-clear { font-size: 12px; padding: 4px 9px; border-radius: 50%; line-height: 1; }
 
 /* AI button and drawer */
 .ai-btn { background: #5b2bb5; color: #fff; border-color: #5b2bb5; font-weight: 600; }
