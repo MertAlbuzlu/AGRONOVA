@@ -52,7 +52,7 @@ export default function App() {
         {provinces && selected != null && !provinces[selected].climate ? (
           <aside className="panel">
             <div className="panel-head"><h2>{provinces[selected].name}</h2><button className="icon-btn" onClick={() => setSelected(null)} aria-label="Paneli kapat">✕</button></div>
-            <p className="card">İklim verisi (ERA5 geçmiş ve CMIP6 2050 projeksiyonu) hazırlanıyor. Ürün önerileri ve AGRI BRAIN kararları veri gelince açılacak.</p>
+            <p className="card">İklim verisi (NASA POWER geçmiş ve CMIP6 2050 projeksiyonu) hazırlanıyor. Ürün önerileri ve AGRI BRAIN kararları veri gelince açılacak.</p>
           </aside>
         ) : provinces && selected != null ? (
           <Panel province={{ ...provinces[selected], climate: provinces[selected].climate! }} current={weather?.data[selected] ?? null} settings={settings} onClose={() => setSelected(null)} />
