@@ -1,7 +1,7 @@
 {
   "name": "agri-brain",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,14 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "data": "node scripts/prepare-data.mjs"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.20.0",
-    "leaflet": "^1.9.4",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
+    "data": "node scripts/prepare-data.mjs",
+    "app": "vite build && electron .",
+    "dist:win": "vite build && electron-builder --win"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.23",
@@ -24,9 +19,47 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@anthropic-ai/sdk": "^1.20.0",
+    "leaflet": "^1.9.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "productName": "AGRI BRAIN",
+  "description": "Türkiye için canlı veriyle çalışan otonom yapay zekâ tarım karar sistemi",
+  "author": "AGRI BRAIN ekibi",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.agribrain.app",
+    "productName": "AGRI BRAIN",
+    "files": [
+      "package.json",
+      "dist/**",
+      "electron/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "AGRI BRAIN"
+    },
+    "portable": {
+      "artifactName": "AGRI-BRAIN-${version}-tasinabilir.exe"
+    }
   }
 }

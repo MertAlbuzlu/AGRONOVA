@@ -24,3 +24,4 @@ dist-ssr
 *.sw?
 .climate-cache.json
 scripts/data.log
+release/

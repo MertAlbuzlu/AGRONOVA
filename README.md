@@ -39,14 +39,26 @@
 
 Bir servis cevap vermezse son başarılı veri kullanılır ve arayüzde "Önbellek" yazar.
 
-## Kurulum
+## Windows masaüstü uygulaması
+
+AGRI BRAIN, Electron ile paketlenmiş bir Windows uygulamasıdır:
+
+- `AGRI BRAIN Setup 1.0.0.exe`: kurulum sihirbazı. Masaüstü ve Başlat menüsü kısayolu oluşturur.
+- `AGRI-BRAIN-1.0.0-tasinabilir.exe`: kurulum gerektirmez, çift tıklayınca açılır.
+
+Uygulama imzasız olduğu için Windows SmartScreen ilk açılışta uyarı verebilir. "Ek bilgi" ve ardından "Yine de çalıştır" seçilmelidir.
+
+## Geliştirme
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # tarayıcıda geliştirme: http://localhost:5173
+npm run app        # masaüstü penceresinde çalıştır
 npm test           # hesap motoru testleri
-npm run build      # dist/ klasörü (GitHub Pages)
+npm run dist:win   # release/ klasörüne Windows kurulum dosyası ve taşınabilir exe
 ```
+
+> Windows'ta proje yolu çok uzunsa (260 karakter üstü) kurulum aracı (NSIS) dosyalarını bulamaz. Bu durumda projeyi kısa bir yola taşıyın ya da `subst X: <proje-yolu>` komutuyla kısa bir sürücü harfi atayıp paketlemeyi oradan çalıştırın.
 
 İklim verisini yeniden üretmek için: geoBoundaries'ten `geoBoundaries-TUR-ADM1_simplified.geojson` dosyasını indirip şunu çalıştırın:
 
@@ -66,10 +78,11 @@ src/
   services/live.ts     Open-Meteo, SoilGrids, önbellek
   ai/agent.ts          Otonom döngü: Claude kararı, kural tabanlı yedek, güvenlik denetimi
   components/          Harita (Leaflet), il paneli, grafik, ayarlar
+electron/main.cjs        Masaüstü penceresi, app:// protokolü, güvenlik politikası (CSP)
 scripts/prepare-data.mjs  Gerçek veriden il ve iklim veri setini üretir
 ```
 
-Teknolojiler: React, TypeScript, Vite, Leaflet, Anthropic SDK (Claude Opus 5.5, yapılandırılmış çıktı), Vitest.
+Teknolojiler: Electron (Windows masaüstü), React, TypeScript, Vite, Leaflet, Anthropic SDK (Claude Opus 5.5, yapılandırılmış çıktı), Vitest.
 
 ## Yol haritası
 

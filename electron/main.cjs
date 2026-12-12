@@ -1,0 +1,75 @@
+// AGRI BRAIN desktop shell: serves the built app (dist/) over a private app:// scheme
+// so fetch() of local data files works, and keeps the renderer sandboxed.
+const { app, BrowserWindow, Menu, net, protocol, shell } = require("electron");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const DIST = path.join(__dirname, "..", "dist");
+// Only the app's own files plus the live data / AI services it calls.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'", // Leaflet and React set inline styles
+  "img-src 'self' data:",
+  "connect-src 'self' https://api.open-meteo.com https://rest.isric.org https://api.anthropic.com",
+].join("; ");
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+]);
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 960,
+    minHeight: 640,
+    title: "AGRI BRAIN",
+    backgroundColor: "#0f1216",
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  // Links (e.g. data sources) open in the user's browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https://")) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (e, url) => {
+    if (!url.startsWith("app://")) e.preventDefault();
+  });
+  win.loadURL("app://agri/index.html");
+  if (process.env.AGRI_SMOKE) smokeTest(win, process.env.AGRI_SMOKE);
+}
+
+// Self-check used in development: AGRI_SMOKE=<png path> loads the app, waits for live data,
+// prints what rendered, saves a screenshot and quits.
+function smokeTest(win, png) {
+  win.webContents.on("console-message", (e) => console.log("[renderer]", e.level, e.message));
+  win.webContents.once("did-finish-load", async () => {
+    await new Promise((r) => setTimeout(r, 8000));
+    const info = await win.webContents.executeJavaScript(
+      "({ provinces: document.querySelectorAll('.leaflet-overlay-pane path').length, live: document.querySelector('.live')?.textContent ?? null, error: document.querySelector('.error')?.textContent ?? null, hottest: document.querySelector('.rank li')?.textContent ?? null })"
+    );
+    console.log("SMOKE", JSON.stringify(info));
+    require("node:fs").writeFileSync(png, (await win.webContents.capturePage()).toPNG());
+    app.quit();
+  });
+}
+
+app.whenReady().then(() => {
+  protocol.handle("app", (req) => {
+    const rel = decodeURIComponent(new URL(req.url).pathname);
+    const file = path.normalize(path.join(DIST, rel));
+    if (!file.startsWith(DIST + path.sep)) return new Response("Not found", { status: 404 }); // no path traversal
+    return net.fetch(pathToFileURL(file).toString()).then((res) => {
+      const headers = new Headers(res.headers);
+      headers.set("Content-Security-Policy", CSP);
+      return new Response(res.body, { status: res.status, headers });
+    });
+  });
+  Menu.setApplicationMenu(null);
+  createWindow();
+  app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow());
+});
+
+app.on("window-all-closed", () => process.platform !== "darwin" && app.quit());
