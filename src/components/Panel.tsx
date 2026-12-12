@@ -24,7 +24,7 @@ interface LogEntry { time: string; text: string }
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) : "—");
 const TYPE_ICON: Record<Decision["tur"], string> = { sulama: "💧", gübre: "🧪", koruma: "🛡️", ürün: "🌱", izleme: "👁️" };
 
-export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onClose }: { province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
+export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onPlan, layerInfo, onClose }: { onPlan: (cropKey?: string) => void; layerInfo: React.ReactNode; province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
   const rankedNow = useMemo(() => rankCrops(province.climate.now), [province]);
   const rankedFut = useMemo(() => rankCrops(province.climate.y2050), [province]);
   const [cropId, setCropId] = useState(rankedNow[0].crop.id);
@@ -120,7 +120,9 @@ export default function Panel({ province, current, settings, agri, profile, prod
         <button className="icon-btn" onClick={onClose} aria-label="Paneli kapat">✕</button>
       </header>
 
-      {profile && <ProductSidebar profile={profile} selected={product} onSelect={onSelectProduct}
+      {layerInfo}
+
+      {profile && <ProductSidebar profile={profile} selected={product} onSelect={onSelectProduct} agri={agri} onAiPlan={onPlan}
         onPlan={(id) => { setCropId(id); document.getElementById("agri-brain")?.scrollIntoView({ behavior: "smooth" }); }} />}
 
       {agri ? (
@@ -129,7 +131,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
       ) : <p className="muted small">TÜİK üretim verisi yükleniyor…</p>}
 
       <section className="card">
-        <h3>İklim profili <span className="muted small">(NASA POWER 2022–2025 → CMIP6 SSP2-4.5, 2040–2059)</span></h3>
+        <h3>İklim <span className="muted small">(son 4 yıl → 2050 tahmini)</span></h3>
         <div className="climate-grid">
           {([["Ort. sıcaklık", "meanTemp", "°C"], ["Yıllık yağış", "annualPrecip", "mm"], ["Don günü", "frostDays", "gün"], ["35°C+ gün", "hotDays", "gün"]] as const).map(([l, k, u]) => (
             <div key={k} className="metric"><span className="muted small">{l}</span><b>{province.climate.now[k]} {u}</b><span className="small delta">2050: {province.climate.y2050[k]} {u}</span></div>
@@ -139,7 +141,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
 
 
       <section className="card brain" id="agri-brain">
-        <h3>🧠 AGRI BRAIN · otonom karar döngüsü</h3>
+        <h3>🧠 Sulama ve gübre planı (16 gün)</h3>
         <div className="row">
           <label>Ürün
             <select value={cropId} onChange={(e) => setCropId(e.target.value)}>

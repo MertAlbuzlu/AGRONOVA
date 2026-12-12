@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import type { ClimateSummary } from "../engine/engine";
 import { MONTHS, recommend, regimeOf, specialties, topByTon, type AgriData } from "../engine/planting";
+import { periodLabel, seasonality } from "../domain/calendar";
+import { CalendarTimeline } from "./ProductViews";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("tr-TR");
 const TAG_CLASS: Record<string, string> = { "ilde yaygın": "t-local", "ithalatı azaltır": "t-import", "yeni fırsat": "t-new", "2050'de riskli": "t-risk" };
@@ -12,6 +14,7 @@ export default function LocalAgri({ agri, province, climate, onPick, selected }:
   const top = useMemo(() => topByTon(agri, province), [agri, province]);
   const special = useMemo(() => specialties(agri, province), [agri, province]);
   const recs = useMemo(() => recommend(agri, province, climate.now, climate.y2050, month), [agri, province, climate, month]);
+  const regime = regimeOf(climate.now);
   const nowRecs = recs.filter((r) => r.when === "şimdi");
   const soonRecs = recs.filter((r) => r.when === "yakında");
 
@@ -22,15 +25,19 @@ export default function LocalAgri({ agri, province, climate, onPick, selected }:
         <span className="small muted">{r.crop.method}{r.when === "yakında" ? ` · ${MONTHS[r.month - 1]}` : ""}</span>
       </div>
       <div className="tags">{r.tags.map((t) => <span key={t} className={`tag ${TAG_CLASS[t]}`}>{t}</span>)}</div>
+      {(() => { const s = seasonality(r.crop, regime); return <>
+        <CalendarTimeline s={s} compact />
+        <div className="small">🌱 {s.type}: {periodLabel(s.plantingPeriod)} · 🧺 Hasat: {periodLabel(s.harvestPeriod)}</div>
+      </>; })()}
       <details><summary>Neden?</summary><ul className="small">{r.reasons.map((x, i) => <li key={i}>{x}</li>)}</ul></details>
-      {r.crop.engineId && <button className="link small" onClick={() => onPick(r.crop.engineId!)}>AGRI BRAIN ile planla →</button>}
+      {r.crop.engineId && <button className="link small" onClick={() => onPick(r.crop.engineId!)}>Sulama/gübre planı →</button>}
     </li>
   );
 
   return (
     <>
       <section className="card">
-        <h3>🌾 Bu ilde ne yetişiyor? <span className="muted small">TÜİK, 2023–2024 ortalaması</span></h3>
+        <h3>🌾 Bu ilde ne üretiliyor? <span className="muted small">TÜİK</span></h3>
         <div className="two-col">
           <div>
             <div className="small muted">En çok üretilen</div>
@@ -50,7 +57,7 @@ export default function LocalAgri({ agri, province, climate, onPick, selected }:
             <select value={month} onChange={(e) => setMonth(Number(e.target.value))}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
           </label>
         </div>
-        <p className="small muted">Kış tipi: <b>{regimeOf(climate.now)}</b> ({climate.now.frostDays} don günü/yıl). Sıralama: ilde gerçek üretim, Türkiye'nin ithalat açığı, ekim takvimi ve 2050 iklimi.</p>
+        <p className="small muted">Yeşil: ekim/dikim ayları · Turuncu: hasat ayları. Kış tipi: {regime}.</p>
         {nowRecs.length ? <ul className="recs">{nowRecs.slice(0, 6).map(card)}</ul> : <p className="small">{MONTHS[month - 1]} ayında açık arazide ekim/dikim önerilmiyor.</p>}
         {soonRecs.length > 0 && (
           <>
@@ -58,7 +65,7 @@ export default function LocalAgri({ agri, province, climate, onPick, selected }:
             <ul className="recs">{soonRecs.slice(0, 4).map(card)}</ul>
           </>
         )}
-        <p className="small muted">Takvim genel öneridir; ilçe ve parsel koşulları için İl Tarım ve Orman Müdürlüğü ile teyit edin.</p>
+        <p className="small muted">Genel takvimdir; İl Tarım Müdürlüğü ile teyit edin.</p>
       </section>
     </>
   );
@@ -77,7 +84,7 @@ export function ImportGap({ agri }: { agri: AgriData }) {
   return (
     <>
       <h3>Türkiye'nin dışarıdan aldığı ürünler</h3>
-      <p className="small muted">Kendine yeterlilik oranı ve yıllık ithalat (TÜİK denge tabloları, 2023–2024)</p>
+      <p className="small muted">Çubuk: Türkiye ihtiyacının yüzde kaçını üretiyor. Sağda yıllık ithalat. (TÜİK)</p>
       <ul className="gap">
         {rows.map((r) => (
           <li key={r.code}>

@@ -18,7 +18,7 @@ export interface ProductSuitability extends SuitabilityResult {
 export interface ProvinceProfile {
   ilId: string; // province name, the key used by agri.json and provinces.json
   regime: ReturnType<typeof regimeOf>;
-  top4Products: string[]; // catalogue keys
+  top4Products: string[]; // catalogue keys: the province's 4 largest crops by TÜİK tonnage
   productSuitabilityMap: Record<string, ProductSuitability>;
   green: string[]; // YESIL keys, best first
   red: string[]; // KIRMIZI keys
@@ -42,8 +42,14 @@ export function buildProvinceProfile(data: AgriData, ilId: string, climate: { no
   const byScore = (keys: string[]) => keys.sort((a, b) => map[b].score - map[a].score || map[b].localTon - map[a].localTon);
   const green = byScore(Object.keys(map).filter((k) => map[k].status === "YESIL"));
   const red = byScore(Object.keys(map).filter((k) => map[k].status === "KIRMIZI"));
-  return { ilId, regime, top4Products: green.slice(0, 4), productSuitabilityMap: map, green, red };
+  // Top 4 = most produced in the province (real tonnage); provinces with little data fall back to best suited.
+  const produced = Object.keys(map).filter((k) => map[k].localTon >= 50).sort((a, b) => map[b].localTon - map[a].localTon);
+  const top4Products = [...produced, ...green.filter((k) => !produced.includes(k))].slice(0, 4);
+  return { ilId, regime, top4Products, productSuitabilityMap: map, green, red };
 }
+
+export const buildAllProfiles = (data: AgriData, provinces: { name: string; climate: { now: ClimateSummary; y2050: ClimateSummary } | null }[]) =>
+  Object.fromEntries(provinces.filter((p) => p.climate).map((p) => [p.name, buildProvinceProfile(data, p.name, p.climate!)]));
 
 // Selection state: a new province resets the product to its best match, so every panel updates together.
 export interface SelectionState { province: string | null; product: string | null }

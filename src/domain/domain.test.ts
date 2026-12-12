@@ -8,7 +8,7 @@ import { LEVEL_LABEL, STATUS_LABEL } from "./suitability";
 import { BALANCE_BAND, computeWaterBalance, seasonalRainShare } from "./water";
 
 const read = (f: string) => JSON.parse(fs.readFileSync(`public/data/${f}`, "utf8"));
-const agri: AgriData = { ...read("agri.json"), catalog: read("catalog.json").crops };
+const agri: AgriData = { ...read("agri.json"), catalog: read("catalog.json").crops, groups: read("catalog.json").groups };
 const provinces = read("provinces.json").provinces as { name: string; climate: any }[];
 const profileOf = (name: string) => buildProvinceProfile(agri, name, provinces.find((p) => p.name === name)!.climate);
 const crop = (key: string) => agri.catalog.find((c) => c.key === key)!;
@@ -17,10 +17,12 @@ describe("province selection", () => {
   it("test_province_selection_triggers_updates", () => {
     const giresun = profileOf("Giresun");
     const konya = profileOf("Konya");
-    // top 4 come from the green list, best first, and differ per province
+    // top 4 = the province's most produced crops (TÜİK tonnage), largest first, and differ per province
     expect(giresun.top4Products).toHaveLength(4);
-    expect(giresun.top4Products).toEqual(giresun.green.slice(0, 4));
-    expect(giresun.top4Products).toContain("findik");
+    expect(giresun.top4Products[0]).toBe("findik");
+    const tons = giresun.top4Products.map((k) => giresun.productSuitabilityMap[k].localTon);
+    expect(tons).toEqual([...tons].sort((a, b) => b - a));
+    expect(profileOf("Rize").top4Products[0]).toBe("cay");
     expect(konya.top4Products).not.toEqual(giresun.top4Products);
     // side panel lists are a clean partition of the catalogue
     expect(giresun.green.length + giresun.red.length).toBe(agri.catalog.length);

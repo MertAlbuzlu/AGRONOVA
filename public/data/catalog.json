@@ -1867,5 +1867,106 @@
    },
    "waterNeed": 350
   }
+ ],
+ "groups": [
+  {
+   "key": "tahil",
+   "name": "Tahıllar",
+   "icon": "🌾",
+   "crops": [
+    "bugday",
+    "arpa",
+    "yulaf",
+    "misir",
+    "celtik"
+   ]
+  },
+  {
+   "key": "baklagil",
+   "name": "Baklagiller",
+   "icon": "🫘",
+   "crops": [
+    "kmercimek",
+    "ymercimek",
+    "nohut",
+    "fasulye",
+    "bakla"
+   ]
+  },
+  {
+   "key": "yagli",
+   "name": "Yağlı tohumlar",
+   "icon": "🌻",
+   "crops": [
+    "aycicegi",
+    "soya",
+    "kanola",
+    "aspir"
+   ]
+  },
+  {
+   "key": "endustri",
+   "name": "Endüstri bitkileri",
+   "icon": "🏭",
+   "crops": [
+    "pamuk",
+    "sekerpancari",
+    "cay"
+   ]
+  },
+  {
+   "key": "sebze",
+   "name": "Sebzeler",
+   "icon": "🥕",
+   "crops": [
+    "patates",
+    "domates",
+    "biber",
+    "karpuz",
+    "sogan",
+    "sarimsak",
+    "ispanak",
+    "marul",
+    "lahana",
+    "havuc",
+    "bezelye"
+   ]
+  },
+  {
+   "key": "meyve",
+   "name": "Meyveler",
+   "icon": "🍎",
+   "crops": [
+    "cilek",
+    "zeytin",
+    "elma",
+    "kayisi",
+    "kiraz",
+    "uzum",
+    "nar",
+    "narenciye",
+    "muz"
+   ]
+  },
+  {
+   "key": "kabuklu",
+   "name": "Sert kabuklular",
+   "icon": "🌰",
+   "crops": [
+    "findik",
+    "ceviz",
+    "badem",
+    "antepfistigi"
+   ]
+  },
+  {
+   "key": "yem",
+   "name": "Yem bitkileri",
+   "icon": "🌿",
+   "crops": [
+    "yonca",
+    "fig"
+   ]
+  }
  ]
 }

@@ -25,4 +25,6 @@ export interface CatalogCrop {
   note?: string;
 }
 
-export interface Catalog { source: string; crops: CatalogCrop[] }
+export interface CropGroup { key: string; name: string; icon: string; crops: string[] }
+
+export interface Catalog { source: string; crops: CatalogCrop[]; groups: CropGroup[] }

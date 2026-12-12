@@ -63,6 +63,13 @@ function smokeTest(win, png) {
       await new Promise((r) => setTimeout(r, 2500)); // let base map tiles load after the zoom
       console.log("SMOKE_PROVINCE", JSON.stringify(await win.webContents.executeJavaScript("({ tiles: document.querySelectorAll('.leaflet-tile-loaded').length, top4: [...document.querySelectorAll('.t4 b')].map(b => b.textContent), green: document.querySelectorAll('.plist.green .prow').length, red: document.querySelectorAll('.plist.red .prow').length, detail: document.querySelector('.pdetail .pd-head')?.textContent })")));
     }
+    // AGRI_SMOKE_CLICKS="Ürünler|Buğday": click buttons by visible text, in order
+    for (const text of (process.env.AGRI_SMOKE_CLICKS ?? "").split("|").filter(Boolean)) {
+      const ok = await win.webContents.executeJavaScript(`(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim().includes(${JSON.stringify(text)})); b?.click(); return !!b; })()`);
+      console.log("SMOKE_CLICK", text, ok);
+      await new Promise((r) => setTimeout(r, 1800));
+    }
+    if (process.env.AGRI_SMOKE_EVAL) console.log("SMOKE_EVAL", JSON.stringify(await win.webContents.executeJavaScript(process.env.AGRI_SMOKE_EVAL)));
     require("node:fs").writeFileSync(png, (await win.webContents.capturePage()).toPNG());
     app.quit();
   });

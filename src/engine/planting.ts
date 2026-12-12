@@ -1,6 +1,6 @@
 // "What grows here and what can I plant now?" — joins real TÜİK production, the planting calendar,
 // national self-sufficiency (import gap) and the province climate.
-import type { CatalogCrop, Regime } from "../data/catalog";
+import type { CatalogCrop, CropGroup, Regime } from "../data/catalog";
 import type { ClimateSummary } from "./engine";
 
 export interface AgriData {
@@ -9,6 +9,7 @@ export interface AgriData {
   balance: Record<string, { name: string; self: Record<string, number>; imp: Record<string, number> }>;
   provinces: Record<string, Record<string, number>>;
   catalog: CatalogCrop[]; // public/data/catalog.json, attached by loadAgri
+  groups: CropGroup[];
 }
 
 export const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];

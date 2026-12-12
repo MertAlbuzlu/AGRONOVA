@@ -102,9 +102,9 @@ const SCHEMA = {
   },
 } as const;
 
-const client = (apiKey: string) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+export const client = (apiKey: string) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 
-function textOf(msg: Anthropic.Beta.BetaMessage) {
+export function textOf(msg: Anthropic.Beta.BetaMessage) {
   if (msg.stop_reason === "refusal") throw new Error("Model isteği reddetti.");
   return msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
 }
