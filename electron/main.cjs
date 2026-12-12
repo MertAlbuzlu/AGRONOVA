@@ -3,7 +3,7 @@
 const { app, BrowserWindow, Menu, net, protocol, shell } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const ai = require("./gemini.cjs");
+const ai = require("./groq.cjs");
 const fs = require("node:fs");
 const { ipcMain } = require("electron");
 
@@ -14,7 +14,7 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'", // Leaflet and React set inline styles
   "img-src 'self' data: https://server.arcgisonline.com", // Esri relief / imagery base map tiles
-  "connect-src 'self' https://api.open-meteo.com https://rest.isric.org", // Gemini is called from the main process
+  "connect-src 'self' https://api.open-meteo.com https://rest.isric.org", // Groq is called from the main process
 ].join("; ");
 
 protocol.registerSchemesAsPrivileged([

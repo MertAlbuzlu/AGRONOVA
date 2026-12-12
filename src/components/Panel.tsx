@@ -154,7 +154,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
             </select>
           </label>
         </div>
-        <p className="muted small">Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{settings.apiKey ? "Yapay zekâ (Gemini)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
+        <p className="muted small">Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{settings.apiKey ? "Yapay zekâ (Groq)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
         <button className="primary" onClick={run} disabled={running}>{running ? "Döngü çalışıyor…" : "Otonom döngüyü çalıştır"}</button>
 
         {step >= 0 && (
@@ -220,7 +220,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
             <h3>AGRI BRAIN'e sor</h3>
             {settings.apiKey ? (
               <ChatThread className="panel-thread" messages={chat} busy={asking} onSend={ask} placeholder="Ör. Neden bu hafta gübre yok?" />
-            ) : <p className="muted small">Soru sormak için ⚙️ Ayarlar'dan Gemini bağlantısı kurun.</p>}
+            ) : <p className="muted small">Soru sormak için ⚙️ Ayarlar'dan Groq bağlantısı kurun.</p>}
           </section>
 
           {log.length > 0 && (

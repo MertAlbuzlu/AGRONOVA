@@ -1,5 +1,5 @@
 // In-app AI assistant: free chat about the map/province, and a step-by-step growing plan for one crop.
-// Gemini answers from the app's own data; without an API key a rule-based plan is built from the same data.
+// Groq answers from the app's own data; without an API key a rule-based plan is built from the same data.
 import { cropById } from "../data/crops";
 import { periodLabel } from "../domain/calendar";
 import type { ProductSuitability, ProvinceProfile } from "../domain/profile";
@@ -14,7 +14,7 @@ export interface GrowPlan { urun: string; il: string; ozet: string; adimlar: Pla
 
 const fmt = (n: number) => Math.round(n).toLocaleString("tr-TR");
 
-// Facts the plan is built from, shared by Gemini and the rule-based fallback.
+// Facts the plan is built from, shared by the AI and the rule-based fallback.
 export function planFacts(data: AgriData, profile: ProvinceProfile, p: ProductSuitability) {
   const ss = selfSufficiency(data, p.crop);
   const engine = p.crop.engineId ? cropById(p.crop.engineId) : null;
@@ -74,20 +74,31 @@ const PLAN_SCHEMA = {
 };
 
 export async function aiPlan(apiKey: string, f: Facts): Promise<GrowPlan> {
-  const text = await generate(apiKey, { system: PLAN_SYSTEM, messages: [{ role: "user", content: JSON.stringify(f) }], schema: PLAN_SCHEMA, maxTokens: 16000 });
+  const text = await generate(apiKey, { system: PLAN_SYSTEM, messages: [{ role: "user", content: JSON.stringify(f) }], schema: PLAN_SCHEMA, maxTokens: 3000 });
   const out = JSON.parse(text) as Omit<GrowPlan, "urun" | "il" | "kaynak">;
   return { ...out, urun: f.urun, il: f.il, kaynak: "yapay zekâ" };
 }
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-const CHAT_SYSTEM = `Sen AGRI BRAIN uygulamasına entegre tarım asistanısın. Kullanıcı Türkiye'de tarım yapmak isteyen biri.
-Uygulamanın ekranda gösterdiği veriler (seçili il, ürün, harita katmanı, TÜİK üretimi, su dengesi, takvim) JSON olarak verilir; cevaplarını bunlara dayandır.
-Sade ve kısa yaz (en fazla 6 cümle veya kısa madde listesi). Bilmediğin sayı uydurma; gerekirse İl Tarım ve Orman Müdürlüğü'ne yönlendir.`;
+export const CHAT_SYSTEM = `Sen AGRI BRAIN adlı akıllı tarım karar sisteminin tarımsal danışmanlık asistanısın.
+Uzmanlık alanların: Türkiye tarımı, bölgesel ürün yetiştiriciliği, iklim ve meteoroloji, toprak özellikleri, sulama yönetimi, gübreleme, tarımsal hastalıklar, zararlı organizmalar, ekim ve hasat takvimleri, sürdürülebilir tarım, su ve enerji tasarrufu.
+
+Her zaman Türkçe cevap ver. Cevabın açıklayıcı, anlaşılır ve soruyla doğrudan ilgili olsun; gereksiz uzatma (çoğu soru için 3-8 cümle ya da kısa madde listesi yeterli).
+
+Uygulamanın o an ekranda gösterdiği veriler aşağıda JSON olarak verilir (seçili il, anlık hava, il iklimi, TÜİK üretimi, seçili ürün, takvim, su dengesi). Soruyla ilgiliyse bu verileri kullan ve hangi veriye dayandığını kısaca belirt (ör. "Samsun'da şu an nem %75").
+
+Önemli kurallar:
+- Gerçek veriye dayanmayan kesin bölgesel uygunluk kararı verme; uygunluk için uygulamanın verdiği 'yetişir/yetişmez' bilgisini ve gerekçesini esas al.
+- 'eksikVeriler' listesindeki verileri (ör. toprak analizi, fiyat) varmış gibi gösterme; gerekiyorsa toprak analizi gibi ölçümleri öner.
+- Tahminleri (su dengesi, iklim ortalamaları) kesin gerçek gibi sunma; tahmin olduğunu belirt.
+- Tarımsal riskleri ve belirsizlikleri (don, kuraklık, hastalık, piyasa) açıkça söyle.
+- Bilmediğin sayı, ilaç dozu veya fiyat uydurma; kesin doz/ilaç için İl Tarım ve Orman Müdürlüğü'ne veya ziraat mühendisine yönlendir.
+- Soru tarım dışındaysa kibarca AGRI BRAIN'in tarım danışmanlığı yaptığını açıkla ve tarımla ilgili nasıl yardım edebileceğini söyle.`;
 
 export function aiChat(apiKey: string, context: unknown, history: ChatMessage[]): Promise<string> {
   return generate(apiKey, { system: `${CHAT_SYSTEM}
 
 Ekrandaki veriler:
-${JSON.stringify(context)}`, messages: history, maxTokens: 4000 });
+${JSON.stringify(context)}`, messages: history.slice(-12), maxTokens: 1200 });
 }

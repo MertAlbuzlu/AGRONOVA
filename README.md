@@ -16,7 +16,7 @@
    - Kural: TÜİK'te ilde üretim varsa YEŞİL (Türkiye payı ≥ %1 veya ≥ 1.000 t ise Yüksek); yoksa iklim sınırları (kış soğuğu, sıcaklık birikimi, yağış, ekim takvimi) aşılıyorsa KIRMIZI/Düşük, aşılmıyorsa YEŞİL/Orta ("yeni fırsat").
    - Yeni ürün eklemek için sadece `public/data/catalog.json`'a bir kayıt eklemek yeterli; kod değişmez.
 4. **Harita:** Uydu görüntüsü üzerinde, kontrastı yüksek renklerle 81 il. Üstteki katmanlar: Anlık sıcaklık, Hissedilen, Nem, Su dengesi ve **Ürünler**. Ürünler menüsünde 8 grup ve 43 ürün var. Bir **grup** seçilince (ör. Tüm tahıllar) iller Türkiye üretimindeki paya göre yeşilden (çok) kırmızıya (az) boyanır. Tek bir **ürün** seçilince yetiştirilebilen iller koyu maviden (en uygun) buz mavisine, yetişmeyen iller griye boyanır. Sağ paneldeki katman kartı seçili katmanın anlamını ve ilk 5 ili gösterir.
-5. **Yapay zekâ asistanı (🤖 Yapay zekâ butonu):** "Nasıl yetiştiririm?" sekmesi seçili il ve ürün için toprak hazırlığından satışa kadar 8 aşamalı yetiştirme planı (tohum, ekim, gübre, sulama, bakım, hasat) çıkarır. "Sor" sekmesi ekrandaki verileri bilen bir sohbet asistanıdır. Gemini API anahtarı girilmezse plan uygulamanın kendi verilerinden kurallarla hazırlanır.
+5. **Yapay zekâ asistanı (🤖 Yapay zekâ butonu):** "Nasıl yetiştiririm?" sekmesi seçili il ve ürün için toprak hazırlığından satışa kadar 8 aşamalı yetiştirme planı (tohum, ekim, gübre, sulama, bakım, hasat) çıkarır. "Sor" sekmesi ekrandaki verileri bilen bir sohbet asistanıdır. Groq API anahtarı girilmezse plan uygulamanın kendi verilerinden kurallarla hazırlanır.
 4. **Canlı Türkiye ısı haritası:** 81 ilin anlık sıcaklık, hissedilen sıcaklık ve nem verisi, su dengesi (yağış − buharlaşma) ve 2050'ye kadar beklenen ısınma katmanları.
 5. **AGRI BRAIN otonom karar döngüsü:**
 
@@ -24,7 +24,7 @@
 |---|---|
 | **Algıla** | Open-Meteo'dan canlı hava, 16 günlük tahmin, ET₀ ve toprak nemi; ISRIC SoilGrids'ten toprak yapısı |
 | **Hesapla** | FAO-56 kök bölgesi su dengesi (sulama zamanı ve miktarı), FAO-33 verim tahmini, azot dengesi |
-| **Karar ver** | Google Gemini (yapay zekâ ajanı) tüm verileri birlikte yorumlar, tarihli, gerekçeli ve güven puanlı kararlar üretir |
+| **Karar ver** | Groq üzerindeki dil modeli (yapay zekâ ajanı) tüm verileri birlikte yorumlar, tarihli, gerekçeli ve güven puanlı kararlar üretir |
 | **Denetle** | Güvenlik kuralları: Yapay zekâ FAO sınırlarını, azot üst sınırını ve tahmin penceresini aşamaz, aşarsa düzeltilir ve kayda geçer |
 | **Uygula** | 3 otonomi seviyesi: Öneri / Onaylı otonom / Tam otonom (güven ≥ %60 olan kararlar otomatik uygulanır) |
 
@@ -75,11 +75,19 @@ npm run dist:win   # release/ klasörüne Windows kurulum dosyası ve taşınabi
 npm run data -- <dosya-yolu>
 ```
 
-**Yapay zekâ bağlantısı (Google Gemini):** Masaüstü uygulamasında Gemini çağrıları arka plandaki ana süreçten yapılır (`electron/gemini.cjs`), arayüz API anahtarını hiç görmez. Anahtar şu sırayla aranır:
+**Yapay zekâ bağlantısı (Groq):** Masaüstü uygulamasında Groq çağrıları arka plandaki ana süreçten yapılır (`electron/groq.cjs`); arayüz API anahtarını hiç görmez, anahtar kaynak koda, loglara veya exe'ye yazılmaz. Anahtar şu sırayla aranır:
 1. ⚙️ Ayarlar > Yapay zekâ bağlantısı'nda bir kez girilen anahtar (Windows'un şifrelemesiyle kullanıcı klasöründe saklanır)
-2. `GEMINI_API_KEY` veya `GOOGLE_API_KEY` ortam değişkeni
+2. `GROQ_API_KEY` ortam değişkeni veya `.env` dosyası (geliştirmede proje klasörü, kurulu uygulamada `%APPDATA%AGRI BRAIN.env`; örnek: `.env.example`, `.env` git'e girmez)
 
-Anahtar: Google AI Studio → Get API key. Bağlanırken anahtarın erişebildiği modeller listelenir; varsayılan `gemini-3.8-flash`, yoksa diğer kararlı Flash modelleri. Model Ayarlar'dan değiştirilebilir. Yapılandırılmış cevaplar `responseMimeType: application/json` + `responseJsonSchema` ile alınır. Bağlantı yoksa yetiştirme planı ve kararlar uygulamanın kendi verisinden kurallarla hazırlanır; sohbet çalışmaz.
+Anahtar: https://console.groq.com/keys. Model yapılandırılabilir: Ayarlar'daki model listesi (anahtarın erişebildiği modeller), sonra `GROQ_MODEL`, yoksa sırayla `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`. Bir model kaldırılırsa listede olmadığı için otomatik olarak sıradakine geçilir. Yapılandırılmış cevaplar (karar, yetiştirme planı) `response_format: json_schema` (strict) ile alınır.
+
+**Ücretsiz plan ve hata yönetimi:** Aynı istek 15 dakika önbellekten cevaplanır, aynı anda giden aynı istekler birleştirilir. 429'da Groq'un `retry-after` süresi dolana kadar yeni istek gönderilmez (sonsuz tekrar yok); dakikalık ve günlük limit ayrı mesajlarla anlatılır. Zaman aşımı 60 sn; 5xx hatalarında bir kez yeniden denenir. Yapay zekâ çalışmazsa yetiştirme planı ve kararlar uygulamanın kendi verisinden kurallarla hazırlanır; harita, hava, su dengesi ve ürün analizleri etkilenmez.
+
+**Sohbete giden veriler:** seçili il, anlık sıcaklık/hissedilen/nem/yağış/rüzgâr (Open-Meteo), il iklim özeti (NASA POWER), TÜİK üretimi, seçili ürünün uygunluğu, ekim-hasat takvimi ve su dengesi (`src/ai/context.ts`). Uygulamada olmayan veriler (toprak analizi, fiyat) "eksik veri" olarak bildirilir; model bunları uydurmaması için yönlendirilir.
+
+**Halka açık dağıtım:** Bir exe içindeki anahtar gizli tutulamaz. Uygulama herkese dağıtılacaksa anahtarı kendi sunucunuzda tutan bir proxy kurun ve uygulamaya `GROQ_BASE_URL=https://sunucunuz/openai/v1` verin; proxy isteği Groq'a anahtarı ekleyerek iletir.
+
+Bağlantı teşhisi (anahtarı yazdırmaz): `node scripts/diag-ai.cjs`
 
 ## Mimari
 
@@ -92,15 +100,18 @@ src/
   engine/planting.ts   TÜİK üretimi + ekim takvimi + ithalat açığından aylık öneri
   engine/engine.test.ts
   services/live.ts     Open-Meteo, SoilGrids, önbellek
-  ai/agent.ts          Otonom döngü: Gemini kararı, kural tabanlı yedek, güvenlik denetimi
-  ai/gemini.ts         Gemini REST istek gövdesi ve cevap okuma (testli)
+  ai/agent.ts          Otonom döngü: Groq kararı, kural tabanlı yedek, güvenlik denetimi
+  ai/groq.ts           Groq istek gövdesi, model seçenekleri, cevap okuma, Türkçe hata mesajları (testli)
+  ai/context.ts        Sohbete giden ekran verisi ve eksik veri listesi (testli)
+  ai/chatStore.ts      Kayıtlı sohbet geçmişi
   ai/assistant.ts      Yetiştirme planı ve sohbet
   components/          Harita (Leaflet), il paneli, grafik, ayarlar
+electron/groq.cjs        Groq bağlantısı: anahtar, model, önbellek, kota koruması
 electron/main.cjs        Masaüstü penceresi, app:// protokolü, güvenlik politikası (CSP)
 scripts/prepare-data.mjs  Gerçek veriden il ve iklim veri setini üretir
 ```
 
-Teknolojiler: Electron (Windows masaüstü), React, TypeScript, Vite, Leaflet, Google Gemini API (REST, yapılandırılmış JSON çıktı), Vitest.
+Teknolojiler: Electron (Windows masaüstü), React, TypeScript, Vite, Leaflet, Groq API (OpenAI uyumlu Chat Completions, yapılandırılmış JSON çıktı), Vitest.
 
 ## Yol haritası
 

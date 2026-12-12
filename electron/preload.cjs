@@ -1,4 +1,4 @@
-// Narrow bridge from the sandboxed page to the main-process Gemini client (electron/gemini.cjs).
+// Narrow bridge from the sandboxed page to the main-process Groq client (electron/groq.cjs).
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("agriAI", {

@@ -1,4 +1,4 @@
-// Autonomous decision loop: SENSE (live data) -> COMPUTE (engine) -> DECIDE (Gemini) -> GUARD (safety rules) -> ACT (autonomy level).
+// Autonomous decision loop: SENSE (live data) -> COMPUTE (engine) -> DECIDE (Groq) -> GUARD (safety rules) -> ACT (autonomy level).
 import { generate } from "./bridge";
 import type { Crop } from "../data/crops";
 import type { FertilizerPlan, IrrigationPlan, Soil, StageInfo, Suitability, YieldForecast } from "../engine/engine";
@@ -101,7 +101,7 @@ const SCHEMA = {
 } as const;
 
 export async function decideWithAI(apiKey: string, ctx: Context): Promise<AgentOutput> {
-  const text = await generate(apiKey, { system: SYSTEM, messages: [{ role: "user", content: JSON.stringify(ctx) }], schema: SCHEMA as unknown as Record<string, unknown>, maxTokens: 16000 });
+  const text = await generate(apiKey, { system: SYSTEM, messages: [{ role: "user", content: JSON.stringify(ctx) }], schema: SCHEMA as unknown as Record<string, unknown>, maxTokens: 3000 });
   return JSON.parse(text) as AgentOutput;
 }
 
@@ -112,7 +112,7 @@ export function askAgent(apiKey: string, ctx: Context, decision: AgentOutput, hi
 Şimdi çiftçinin sorularını kısa ve somut yanıtla (en fazla 5 cümle). Veri ve verdiğin kararlar:
 ${JSON.stringify({ ctx, decision })}`,
     messages: history,
-    maxTokens: 4000,
+    maxTokens: 1200,
   });
 }
 

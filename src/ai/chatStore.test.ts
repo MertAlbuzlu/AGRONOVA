@@ -23,7 +23,7 @@ describe("chat history", () => {
 });
 
 describe("rich text", () => {
-  it("parses bold, bullets and headings from Gemini answers", () => {
+  it("parses bold, bullets and headings from AI answers", () => {
     const blocks = parseRich("## Başlık\n* **Çeşit:** yerel\n- ikinci\n\nNormal **kalın** metin");
     expect(blocks[0]).toEqual({ kind: "h", parts: [{ text: "Başlık", bold: false }] });
     expect(blocks[1]).toEqual({ kind: "ul", items: [[{ text: "Çeşit:", bold: true }, { text: " yerel", bold: false }], [{ text: "ikinci", bold: false }]] });

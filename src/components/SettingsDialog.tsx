@@ -41,14 +41,14 @@ export default function SettingsDialog({ open, value, onClose, aiStatus, onAiSta
       <h2 id="set-title">Ayarlar</h2>
 
       <fieldset>
-        <legend>🤖 Yapay zekâ bağlantısı (Google Gemini)</legend>
+        <legend>🤖 Yapay zekâ bağlantısı (Groq)</legend>
         {desktop ? (
           <>
             <p className={`small conn ${aiStatus?.connected ? "ok" : "off"}`}>
               {aiStatus == null ? "Kontrol ediliyor…" : aiStatus.connected ? `✓ Bağlı · ${aiStatus.model} · ${aiStatus.source}` : `✕ Bağlı değil${aiStatus.error ? ` · ${aiStatus.error}` : ""}`}
             </p>
-            <label className="small">Gemini API anahtarı (bir kez girilir, bu bilgisayarda şifreli saklanır)
-              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="AIza…" autoComplete="off" />
+            <label className="small">Groq API anahtarı (bir kez girilir, bu bilgisayarda şifreli saklanır)
+              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="gsk_…" autoComplete="off" />
             </label>
             {aiStatus?.connected && aiStatus.models && aiStatus.models.length > 1 && (
               <label className="small">Model
@@ -62,12 +62,12 @@ export default function SettingsDialog({ open, value, onClose, aiStatus, onAiSta
               <button disabled={busy} onClick={() => run(() => desktop.test())}>Bağlantıyı test et</button>
               {aiStatus?.source === "kayıtlı anahtar" && <button className="ghost" disabled={busy} onClick={() => run(() => desktop.clearKey())}>Anahtarı sil</button>}
             </div>
-            <p className="small muted">Anahtarı Google AI Studio'dan alın (aistudio.google.com → Get API key). Alternatif: <code>GEMINI_API_KEY</code> ortam değişkeni. Ücretsiz katmanın günlük kotası vardır.</p>
+            <p className="small muted">Anahtarı console.groq.com/keys adresinden alın. Alternatif: <code>GROQ_API_KEY</code> ortam değişkeni veya uygulama veri klasöründeki <code>.env</code> dosyası; model <code>GROQ_MODEL</code> ile de seçilebilir. Ücretsiz planın dakikalık ve günlük limitleri vardır; limit dolarsa uygulamanın diğer bölümleri çalışmaya devam eder.</p>
           </>
         ) : (
           <>
-            <label className="small">Gemini API anahtarı (tarayıcı modu: yalnızca bu sekmede tutulur)
-              <input type="password" value={s.apiKey} onChange={(e) => setS({ ...s, apiKey: e.target.value })} placeholder="AIza…" autoComplete="off" />
+            <label className="small">Groq API anahtarı (tarayıcı modu: yalnızca bu sekmede tutulur)
+              <input type="password" value={s.apiKey} onChange={(e) => setS({ ...s, apiKey: e.target.value })} placeholder="gsk_…" autoComplete="off" />
             </label>
           </>
         )}

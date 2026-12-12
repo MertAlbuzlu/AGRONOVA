@@ -11,7 +11,8 @@ import { Top4Strip } from "./components/ProductViews";
 import ProductPicker from "./components/ProductPicker";
 import LayerInfo from "./components/LayerInfo";
 import Assistant from "./components/Assistant";
-import { DESKTOP_KEY, desktopAI, type AiStatus } from "./ai/bridge";
+import { buildChatContext } from "./ai/context";
+import { DESKTOP_KEY, desktopAI, setActiveModel, type AiStatus } from "./ai/bridge";
 import { cropColor, cropScoreRange, GROUP_COLORS, groupShares, legendFor, NO_DATA, scale, shareToT, WEATHER, weatherColor, type LayerId, type ProductSelection, type WeatherLayerId } from "./map/layers";
 import "./App.css";
 
@@ -26,9 +27,10 @@ export default function App() {
   const [agri, setAgri] = useState<AgriData | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiTab, setAiTab] = useState<"plan" | "chat">("plan");
-  // Desktop: the main process holds the Gemini API key; test it once at start.
+  // Desktop: the main process holds the Groq API key; test it once at start.
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   useEffect(() => { desktopAI()?.test().then(setAiStatus); }, []);
+  useEffect(() => setActiveModel(aiStatus?.model), [aiStatus]);
   const aiKey = aiStatus?.connected ? DESKTOP_KEY : settings.apiKey;
   const aiSettings = { ...settings, apiKey: aiKey };
 
@@ -89,17 +91,12 @@ export default function App() {
   const legend = legendFor(layer, productSel, agri);
 
   // What the AI chat sees: the same things the user sees.
-  const aiContext = {
-    haritaKatmani: layer === "urun" ? legend.title : WEATHER[layer as WeatherLayerId]?.label,
-    seciliIl: profile ? {
-      il: profile.ilId, kisTipi: profile.regime,
-      enCokUretilen: profile.top4Products.map((k) => ({ urun: profile.productSuitabilityMap[k].crop.name, ton: Math.round(profile.productSuitabilityMap[k].localTon) })),
-      yetisir: profile.green.slice(0, 12).map((k) => profile.productSuitabilityMap[k].crop.name),
-      yetismez: profile.red.map((k) => profile.productSuitabilityMap[k].crop.name),
-    } : null,
-    seciliUrun: profile && sel.product ? (() => { const p = profile.productSuitabilityMap[sel.product!]; return { urun: p.crop.name, durum: p.status === "YESIL" ? "yetişir" : "yetişmez", seviye: p.suitabilityLevel, gerekce: p.reason, ekim: p.calendar.plantingPeriod, hasat: p.calendar.harvestPeriod, su: p.waterBalance.status }; })() : null,
-    anlikHava: selected != null && weather ? weather.data[selected] : null,
-  };
+  const aiContext = buildChatContext({
+    layerLabel: layer === "urun" ? legend.title : WEATHER[layer as WeatherLayerId]?.label,
+    province: selected != null && provinces ? provinces[selected] : null,
+    profile, productKey: sel.product,
+    weather: selected != null && weather ? weather.data[selected] ?? null : null, weatherCached: weather?.cached,
+  });
   const openPlan = (key?: string) => { if (key) dispatch({ type: "product", product: key }); setAiTab("plan"); setAiOpen(true); };
 
   const layerInfo = provinces && <LayerInfo layer={layer} product={productSel} provinces={provinces} current={weather?.data ?? null} agri={agri} profiles={profiles} selected={selected} onSelect={setSelected} />;
@@ -121,7 +118,7 @@ export default function App() {
           <ProductPicker agri={agri} value={productSel} active={layer === "urun"} onPick={pickProduct} />
         </nav>
         <div className="top-right">
-          <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? "Gemini bağlı" : "Gemini bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
+          <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? `Groq bağlı · ${aiStatus?.model ?? ""}` : "Groq bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
           {weather && <span className={`live ${weather.cached ? "cached" : ""}`} title="Open-Meteo">{weather.cached ? "Önbellek" : "Canlı"} · {new Date(weather.fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
           <button className="ghost" onClick={() => setSettingsOpen(true)} aria-label="Ayarlar">⚙️</button>
         </div>

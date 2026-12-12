@@ -1,4 +1,4 @@
-// Renders the small Markdown subset Gemini uses (headings, **bold**, bullet and numbered lists) as React elements.
+// Renders the small Markdown subset the AI uses (headings, **bold**, bullet and numbered lists) as React elements.
 // No HTML injection: the text only ever becomes element children.
 type Part = { text: string; bold: boolean };
 export type Block = { kind: "p" | "h"; parts: Part[] } | { kind: "ul" | "ol"; items: Part[][] };

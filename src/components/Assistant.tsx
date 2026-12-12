@@ -75,7 +75,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
     <aside className="assistant" role="dialog" aria-label="Yapay zekâ asistanı">
       <header className="as-head">
         <b>🤖 Yapay zekâ asistanı</b>
-        <span className={`badge ${apiKey ? "ai" : "kural"}`}>{apiKey ? "Gemini bağlı" : "Bağlı değil"}</span>
+        <span className={`badge ${apiKey ? "ai" : "kural"}`}>{apiKey ? "Groq bağlı" : "Bağlı değil"}</span>
         <button className="icon-btn" onClick={onClose} aria-label="Asistanı kapat">✕</button>
       </header>
       <nav className="as-tabs">
