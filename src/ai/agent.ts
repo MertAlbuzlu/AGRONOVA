@@ -1,5 +1,6 @@
 // Autonomous decision loop: SENSE (live data) -> COMPUTE (engine) -> DECIDE (Claude) -> GUARD (safety rules) -> ACT (autonomy level).
 import Anthropic from "@anthropic-ai/sdk";
+import { createMessage } from "./bridge";
 import type { Crop } from "../data/crops";
 import type { FertilizerPlan, IrrigationPlan, Soil, StageInfo, Suitability, YieldForecast } from "../engine/engine";
 import type { Current, Province } from "../services/live";
@@ -110,7 +111,7 @@ export function textOf(msg: Anthropic.Beta.BetaMessage) {
 }
 
 export async function decideWithClaude(apiKey: string, ctx: Context): Promise<AgentOutput> {
-  const msg = await client(apiKey).beta.messages.create({
+  const msg = await createMessage(apiKey, {
     model: MODEL,
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
@@ -123,7 +124,7 @@ export async function decideWithClaude(apiKey: string, ctx: Context): Promise<Ag
 }
 
 export async function askAgent(apiKey: string, ctx: Context, decision: AgentOutput, history: { role: "user" | "assistant"; content: string }[]): Promise<string> {
-  const msg = await client(apiKey).beta.messages.create({
+  const msg = await createMessage(apiKey, {
     model: MODEL,
     max_tokens: 4000,
     betas: ["server-side-fallback-2026-07-01"],

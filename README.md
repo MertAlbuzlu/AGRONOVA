@@ -75,7 +75,12 @@ npm run dist:win   # release/ klasörüne Windows kurulum dosyası ve taşınabi
 npm run data -- <dosya-yolu>
 ```
 
-Yapay zekâ modu için uygulamada **⚙️ Ayarlar** menüsünden bir Claude API anahtarı girin ([console.anthropic.com](https://console.anthropic.com)). Anahtar sadece tarayıcı sekmesinde tutulur, repoya konmaz. Anahtar girilmezse sistem aynı karar biçimini üreten **kural tabanlı motorla** çalışır.
+**Yapay zekâ bağlantısı (Claude):** Masaüstü uygulamasında Claude çağrıları arka plandaki ana süreçten yapılır, arayüz kimlik bilgisini hiç görmez. Kimlik bilgisi şu sırayla aranır:
+1. ⚙️ Ayarlar > Yapay zekâ bağlantısı'nda bir kez girilen API anahtarı (Windows'un şifrelemesiyle, kullanıcı klasöründe saklanır)
+2. `ANTHROPIC_API_KEY` ortam değişkeni
+3. `ant auth login` ile yapılmış Anthropic hesabı girişi
+
+Anahtar: https://platform.claude.com/settings/keys . Kullanım Anthropic Console hesabına faturalanır (claude.ai aboneliğinden ayrıdır). Bağlantı yoksa yetiştirme planı ve kararlar uygulamanın kendi verisinden kurallarla hazırlanır; sohbet çalışmaz.
 
 ## Mimari
 

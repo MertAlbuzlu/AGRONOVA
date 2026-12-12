@@ -302,3 +302,8 @@ label.inline select { width: auto; }
 .timeline.compact .tl-m { font-size: 9px; }
 .layerinfo { border-color: #b8d0ef; }
 .panel { overflow-x: hidden; }
+.ai-btn .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; vertical-align: 1px; }
+.dot.on { background: #69f0ae; } .dot.off { background: #ff8a80; }
+.conn { font-weight: 600; margin: 0; } .conn.ok { color: var(--accent); } .conn.off { color: var(--bad); }
+.dialog fieldset label.small { display: flex; flex-direction: column; gap: 4px; }
+.dialog code { background: var(--bg); padding: 0 4px; border-radius: 4px; }

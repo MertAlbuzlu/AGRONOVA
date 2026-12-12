@@ -1,31 +1,63 @@
 import { useEffect, useRef, useState } from "react";
+import { desktopAI, type AiStatus } from "../ai/bridge";
 
 export interface Settings { apiKey: string; autonomy: 1 | 2 | 3 }
 
-// API key lives only in sessionStorage: gone when the tab closes, never in the repo.
+// Browser mode only: the key lives in sessionStorage (gone when the tab closes). The desktop app keeps it
+// encrypted in its main process instead and the page never holds it.
 export const loadSettings = (): Settings => ({
-  apiKey: sessionStorage.getItem("ab-key") ?? "",
+  apiKey: desktopAI() ? "" : sessionStorage.getItem("ab-key") ?? "",
   autonomy: (Number(sessionStorage.getItem("ab-autonomy")) || 2) as Settings["autonomy"],
 });
 
-export default function SettingsDialog({ open, value, onClose }: { open: boolean; value: Settings; onClose: (s: Settings) => void }) {
+interface Props { open: boolean; value: Settings; onClose: (s: Settings) => void; aiStatus: AiStatus | null; onAiStatus: (s: AiStatus) => void }
+
+export default function SettingsDialog({ open, value, onClose, aiStatus, onAiStatus }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [s, setS] = useState(value);
-  useEffect(() => { if (open) { setS(value); ref.current?.showModal(); } else ref.current?.close(); }, [open]);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const desktop = desktopAI();
+  useEffect(() => { if (open) { setS(value); setKey(""); ref.current?.showModal(); } else ref.current?.close(); }, [open]);
 
   const save = () => {
-    sessionStorage.setItem("ab-key", s.apiKey.trim());
+    if (!desktop) sessionStorage.setItem("ab-key", s.apiKey.trim());
     sessionStorage.setItem("ab-autonomy", String(s.autonomy));
-    onClose({ ...s, apiKey: s.apiKey.trim() });
+    onClose({ ...s, apiKey: desktop ? "" : s.apiKey.trim() });
   };
+  const run = async (f: () => Promise<AiStatus>) => { setBusy(true); onAiStatus(await f()); setBusy(false); setKey(""); };
 
   return (
     <dialog ref={ref} className="dialog" onCancel={() => onClose(value)} aria-labelledby="set-title">
       <h2 id="set-title">Ayarlar</h2>
-      <label>Claude API anahtarı
-        <input type="password" value={s.apiKey} onChange={(e) => setS({ ...s, apiKey: e.target.value })} placeholder="sk-ant-…" autoComplete="off" />
-      </label>
-      <p className="small muted">Anahtar yalnızca bu sekmede tutulur ve doğrudan Anthropic API'sine gönderilir. Boş bırakılırsa kural tabanlı karar motoru çalışır.</p>
+
+      <fieldset>
+        <legend>🤖 Yapay zekâ bağlantısı (Claude)</legend>
+        {desktop ? (
+          <>
+            <p className={`small conn ${aiStatus?.connected ? "ok" : "off"}`}>
+              {aiStatus == null ? "Kontrol ediliyor…" : aiStatus.connected ? `✓ Bağlı · ${aiStatus.source}` : `✕ Bağlı değil${aiStatus.error ? ` · ${aiStatus.error}` : ""}`}
+            </p>
+            <label className="small">Claude API anahtarı (bir kez girilir, bu bilgisayarda şifreli saklanır)
+              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="off" />
+            </label>
+            <div className="row">
+              <button className="primary" disabled={busy || !key.trim()} onClick={() => run(() => desktop.setKey(key))}>{busy ? "Bağlanıyor…" : "Kaydet ve bağlan"}</button>
+              <button disabled={busy} onClick={() => run(() => desktop.test())}>Bağlantıyı test et</button>
+              {aiStatus?.source === "kayıtlı anahtar" && <button className="ghost" disabled={busy} onClick={() => run(() => desktop.clearKey())}>Anahtarı sil</button>}
+            </div>
+            <p className="small muted">Anahtar yerine bu bilgisayarda <code>ant auth login</code> ile Anthropic hesabına giriş yapılmışsa uygulama onu kendisi kullanır. Kullanım Anthropic Console hesabına faturalanır.</p>
+          </>
+        ) : (
+          <>
+            <label className="small">Claude API anahtarı (tarayıcı modu: yalnızca bu sekmede tutulur)
+              <input type="password" value={s.apiKey} onChange={(e) => setS({ ...s, apiKey: e.target.value })} placeholder="sk-ant-…" autoComplete="off" />
+            </label>
+          </>
+        )}
+        <p className="small muted">Bağlantı yoksa yetiştirme planı ve kararlar uygulamanın kendi verisinden kurallarla hazırlanır.</p>
+      </fieldset>
+
       <fieldset>
         <legend>Otonomi seviyesi</legend>
         {([[1, "Öneri", "Sistem önerir, hiçbir şey uygulanmaz"], [2, "Onaylı otonom", "Her karar çiftçi onayıyla uygulanır"], [3, "Tam otonom", "Güveni %60 ve üzeri kararlar otomatik uygulanır"]] as const).map(([v, t, d]) => (

@@ -49,7 +49,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
     if (!q.trim()) return;
     const h: ChatMessage[] = [...chat, { role: "user", content: q.trim() }];
     setChat(h); setQ("");
-    if (!apiKey) { setChat([...h, { role: "assistant", content: "Sohbet için ⚙️ Ayarlar'dan Claude API anahtarı girin. Anahtar olmadan da 'Yetiştirme planı' sekmesi çalışır." }]); return; }
+    if (!apiKey) { setChat([...h, { role: "assistant", content: "Sohbet için yapay zekâ bağlantısı gerekiyor: ⚙️ Ayarlar > Yapay zekâ bağlantısı. Bağlantı olmadan da 'Yetiştirme planı' sekmesi çalışır." }]); return; }
     setBusy(true);
     try { setChat([...h, { role: "assistant", content: await aiChat(apiKey, context, h) }]); }
     catch (e2) { setChat([...h, { role: "assistant", content: `Hata: ${(e2 as Error).message}` }]); }
@@ -60,7 +60,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
     <aside className="assistant" role="dialog" aria-label="Yapay zekâ asistanı">
       <header className="as-head">
         <b>🤖 Yapay zekâ asistanı</b>
-        <span className={`badge ${apiKey ? "ai" : "kural"}`}>{apiKey ? "Claude bağlı" : "Anahtarsız mod"}</span>
+        <span className={`badge ${apiKey ? "ai" : "kural"}`}>{apiKey ? "Claude bağlı" : "Bağlı değil"}</span>
         <button className="icon-btn" onClick={onClose} aria-label="Asistanı kapat">✕</button>
       </header>
       <nav className="as-tabs">
@@ -80,7 +80,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
                 </select>
               </label>
               <button className="primary" onClick={makePlan} disabled={!p || busy}>{busy ? "Plan hazırlanıyor…" : "Nasıl yetiştiririm? Plan oluştur"}</button>
-              {!apiKey && <p className="small muted">Anahtar yok: plan uygulamanın kendi verisinden kurallarla hazırlanır. <button className="link small" onClick={onOpenSettings}>Anahtar gir</button></p>}
+              {!apiKey && <p className="small muted">Yapay zekâ bağlı değil: plan uygulamanın kendi verisinden kurallarla hazırlanır. <button className="link small" onClick={onOpenSettings}>Bağlan</button></p>}
               {err && <p className="error small">{err}</p>}
               {plan && (
                 <div className="plan">

@@ -11,6 +11,7 @@ import { Top4Strip } from "./components/ProductViews";
 import ProductPicker from "./components/ProductPicker";
 import LayerInfo from "./components/LayerInfo";
 import Assistant from "./components/Assistant";
+import { DESKTOP_KEY, desktopAI, type AiStatus } from "./ai/bridge";
 import { cropColor, cropScoreRange, GROUP_COLORS, groupShares, legendFor, NO_DATA, scale, shareToT, WEATHER, weatherColor, type LayerId, type ProductSelection, type WeatherLayerId } from "./map/layers";
 import "./App.css";
 
@@ -25,6 +26,11 @@ export default function App() {
   const [agri, setAgri] = useState<AgriData | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiTab, setAiTab] = useState<"plan" | "chat">("plan");
+  // Desktop: the main process holds the Claude credential; test it once at start.
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
+  useEffect(() => { desktopAI()?.test().then(setAiStatus); }, []);
+  const aiKey = aiStatus?.connected ? DESKTOP_KEY : settings.apiKey;
+  const aiSettings = { ...settings, apiKey: aiKey };
 
   useEffect(() => { loadAgri().then(setAgri).catch((e) => setError(`Tarım verisi yüklenemedi: ${e.message}`)); }, []);
   useEffect(() => { loadProvinces().then((d) => setProvinces(d.provinces)).catch((e) => setError(`İl verisi yüklenemedi: ${e.message}`)); }, []);
@@ -115,7 +121,7 @@ export default function App() {
           <ProductPicker agri={agri} value={productSel} active={layer === "urun"} onPick={pickProduct} />
         </nav>
         <div className="top-right">
-          <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)}>🤖 Yapay zekâ</button>
+          <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? "Claude bağlı" : "Claude bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
           {weather && <span className={`live ${weather.cached ? "cached" : ""}`} title="Open-Meteo">{weather.cached ? "Önbellek" : "Canlı"} · {new Date(weather.fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
           <button className="ghost" onClick={() => setSettingsOpen(true)} aria-label="Ayarlar">⚙️</button>
         </div>
@@ -136,7 +142,7 @@ export default function App() {
             <p className="card">İklim verisi hazırlanıyor.</p>
           </aside>
         ) : provinces && selected != null ? (
-          <Panel province={{ ...provinces[selected], climate: provinces[selected].climate! }} current={weather?.data[selected] ?? null} settings={settings} agri={agri}
+          <Panel province={{ ...provinces[selected], climate: provinces[selected].climate! }} current={weather?.data[selected] ?? null} settings={aiSettings} agri={agri}
             profile={profile} product={sel.product} onSelectProduct={(k) => dispatch({ type: "product", product: k })} onPlan={openPlan} layerInfo={layerInfo} onClose={() => setSelected(null)} />
         ) : (
           <aside className="panel intro">
@@ -147,10 +153,10 @@ export default function App() {
             <p className="muted small">Kaynaklar: TÜİK, Open-Meteo, NASA POWER, Dünya Bankası, ISRIC SoilGrids, FAO, geoBoundaries/OSM, Esri.</p>
           </aside>
         )}
-        <Assistant open={aiOpen} onClose={() => setAiOpen(false)} apiKey={settings.apiKey} agri={agri} profile={profile} product={sel.product}
+        <Assistant open={aiOpen} onClose={() => setAiOpen(false)} apiKey={aiKey} agri={agri} profile={profile} product={sel.product}
           tab={aiTab} onTab={setAiTab} context={aiContext} onOpenSettings={() => setSettingsOpen(true)} />
       </main>
-      <SettingsDialog open={settingsOpen} value={settings} onClose={(s) => { setSettings(s); setSettingsOpen(false); }} />
+      <SettingsDialog open={settingsOpen} value={settings} aiStatus={aiStatus} onAiStatus={setAiStatus} onClose={(s) => { setSettings(s); setSettingsOpen(false); }} />
     </div>
   );
 }

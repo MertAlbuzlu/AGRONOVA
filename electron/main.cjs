@@ -3,6 +3,7 @@
 const { app, BrowserWindow, Menu, net, protocol, shell } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const claude = require("./claude.cjs");
 
 const DIST = path.join(__dirname, "..", "dist");
 // Only the app's own files plus the live data / AI services it calls.
@@ -11,7 +12,7 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'", // Leaflet and React set inline styles
   "img-src 'self' data: https://server.arcgisonline.com", // Esri relief / imagery base map tiles
-  "connect-src 'self' https://api.open-meteo.com https://rest.isric.org https://api.anthropic.com",
+  "connect-src 'self' https://api.open-meteo.com https://rest.isric.org", // Claude is called from the main process
 ].join("; ");
 
 protocol.registerSchemesAsPrivileged([
@@ -25,9 +26,9 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: "AGRI BRAIN",
-    backgroundColor: "#0f1216",
+    backgroundColor: "#f3f6f2",
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.cjs") },
   });
   // Links (e.g. data sources) open in the user's browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -87,6 +88,7 @@ app.whenReady().then(() => {
     });
   });
   Menu.setApplicationMenu(null);
+  claude.register();
   createWindow();
   app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });

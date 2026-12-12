@@ -5,7 +5,8 @@ import { periodLabel } from "../domain/calendar";
 import type { ProductSuitability, ProvinceProfile } from "../domain/profile";
 import { WATER_LABEL } from "../domain/water";
 import { selfSufficiency, type AgriData } from "../engine/planting";
-import { client, MODEL, textOf } from "./agent";
+import { MODEL, textOf } from "./agent";
+import { createMessage } from "./bridge";
 
 export const STAGES = ["Toprak hazırlığı", "Tohum / fide / fidan", "Ekim / dikim", "Gübreleme", "Sulama", "Bakım ve koruma", "Hasat", "Depolama ve satış"] as const;
 export type Stage = (typeof STAGES)[number];
@@ -74,7 +75,7 @@ const PLAN_SCHEMA = {
 };
 
 export async function aiPlan(apiKey: string, f: Facts): Promise<GrowPlan> {
-  const msg = await client(apiKey).beta.messages.create({
+  const msg = await createMessage(apiKey, {
     model: MODEL, max_tokens: 16000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
     output_config: { effort: "medium", format: { type: "json_schema", schema: PLAN_SCHEMA } },
     system: PLAN_SYSTEM, messages: [{ role: "user", content: JSON.stringify(f) }],
@@ -90,7 +91,7 @@ Uygulamanın ekranda gösterdiği veriler (seçili il, ürün, harita katmanı, 
 Sade ve kısa yaz (en fazla 6 cümle veya kısa madde listesi). Bilmediğin sayı uydurma; gerekirse İl Tarım ve Orman Müdürlüğü'ne yönlendir.`;
 
 export async function aiChat(apiKey: string, context: unknown, history: ChatMessage[]): Promise<string> {
-  const msg = await client(apiKey).beta.messages.create({
+  const msg = await createMessage(apiKey, {
     model: MODEL, max_tokens: 4000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
     output_config: { effort: "low" },
     system: `${CHAT_SYSTEM}\n\nEkrandaki veriler:\n${JSON.stringify(context)}`,
