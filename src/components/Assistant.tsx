@@ -1,9 +1,10 @@
 // AI assistant drawer: chat about what is on screen, and a step-by-step growing plan for a crop.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { aiChat, aiPlan, planFacts, rulePlan, type ChatMessage, type GrowPlan } from "../ai/assistant";
 import type { ProvinceProfile } from "../domain/profile";
 import type { AgriData } from "../engine/planting";
 import ChatThread, { nowTime, type ThreadMessage } from "./ChatThread";
+import { loadChatsAsync, newChatId, saveChatsAsync, titleOf, upsertChat, whenText, type SavedChat } from "../ai/chatStore";
 
 interface Props {
   open: boolean;
@@ -25,7 +26,12 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
   const [plan, setPlan] = useState<GrowPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [chat, setChat] = useState<ThreadMessage[]>([]);
+  const [chats, setChats] = useState<SavedChat[]>([]);
+  const loaded = useRef(false); // don't save the empty list over the file before it has been read
+  useEffect(() => { loadChatsAsync().then((c) => { loaded.current = true; setChats((now) => (now.length ? now : c)); }); }, []);
+  const [active, setActive] = useState<SavedChat | null>(null); // null: history list
+  const [chatBusy, setChatBusy] = useState(false);
+  useEffect(() => { if (loaded.current) saveChatsAsync(chats); }, [chats]);
 
   useEffect(() => { if (product) setCropKey(product); }, [product]);
   useEffect(() => { setPlan(null); setErr(null); }, [cropKey, profile?.ilId]);
@@ -44,17 +50,26 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
     setBusy(false);
   }
 
-  // Replies (and errors) come back as ordinary messages in the thread, under your question.
+  const startChat = () => setActive({ id: newChatId(), title: "Yeni sohbet", place: profile?.ilId, updated: Date.now(), messages: [] });
+  // Every message is saved right away, so the conversation can be reopened from the history list later.
+  const put = (c: SavedChat, messages: ThreadMessage[]) => {
+    const next = { ...c, messages, updated: Date.now(), title: c.messages.length ? c.title : titleOf(messages[0].content) };
+    setActive((a) => (a?.id === c.id ? next : a));
+    setChats((list) => upsertChat(list, next));
+    return next;
+  };
   async function send(text: string) {
-    const h: ThreadMessage[] = [...chat, { role: "user", content: text, time: nowTime() }];
-    setChat(h);
-    if (!apiKey) { setChat([...h, { role: "assistant", content: "Sohbet için yapay zekâ bağlantısı gerekiyor: ⚙️ Ayarlar > Yapay zekâ bağlantısı. Bağlantı olmadan da 'Yetiştirme planı' sekmesi çalışır.", time: nowTime(), error: true }]); return; }
-    setBusy(true);
+    if (!active) return;
+    const h: ThreadMessage[] = [...active.messages, { role: "user", content: text, time: nowTime() }];
+    const c = put(active, h);
+    if (!apiKey) { put(c, [...h, { role: "assistant", content: "Sohbet için yapay zekâ bağlantısı gerekiyor: ⚙️ Ayarlar > Yapay zekâ bağlantısı. Bağlantı olmadan da 'Yetiştirme planı' sekmesi çalışır.", time: nowTime(), error: true }]); return; }
+    setChatBusy(true);
     const history: ChatMessage[] = h.filter((m) => !m.error).map(({ role, content }) => ({ role, content }));
-    try { setChat([...h, { role: "assistant", content: await aiChat(apiKey, context, history), time: nowTime() }]); }
-    catch (e2) { setChat([...h, { role: "assistant", content: `Cevap alınamadı: ${(e2 as Error).message}`, time: nowTime(), error: true }]); }
-    setBusy(false);
+    try { put(c, [...h, { role: "assistant", content: await aiChat(apiKey, context, history), time: nowTime() }]); }
+    catch (e2) { put(c, [...h, { role: "assistant", content: `Cevap alınamadı: ${(e2 as Error).message}`, time: nowTime(), error: true }]); }
+    setChatBusy(false);
   }
+  const remove = (id: string) => setChats((list) => list.filter((c) => c.id !== id));
 
   return (
     <aside className="assistant" role="dialog" aria-label="Yapay zekâ asistanı">
@@ -101,8 +116,36 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
           )}
         </div>
       ) : (
-        <ChatThread className="as-thread" messages={chat} busy={busy} onSend={send} placeholder="Sorunuzu yazın…"
-          empty={<>Merhaba! Ekrandaki il ve ürünlere göre cevap veririm. Örnek: "Giresun'da fındık bahçesi kurmak için ne yapmalıyım?"</>} />
+        active ? (
+          <div className="as-chat">
+            <div className="chat-bar">
+              <button className="back" onClick={() => setActive(null)} aria-label="Sohbet geçmişine dön">← Geri</button>
+              <b className="chat-title" title={active.title}>{active.title}</b>
+              <button className="small" onClick={startChat} disabled={chatBusy}>＋ Yeni</button>
+            </div>
+            <ChatThread className="as-thread" messages={active.messages} busy={chatBusy} onSend={send} placeholder="Sorunuzu yazın…"
+              empty={<>Merhaba! {profile ? <>Şu an <b>{profile.ilId}</b> seçili; </> : null}ekrandaki il ve ürünlere göre cevap veririm.<br />Örnek: "Bu ilde ithalatı azaltacak hangi ürünü ekebilirim?"</>} />
+          </div>
+        ) : (
+          <div className="as-body">
+            <button className="primary new-chat" onClick={startChat}>＋ Yeni sohbet başlat</button>
+            <p className="small muted">Sohbetleriniz bu bilgisayarda saklanır.</p>
+            {chats.length === 0 ? <p className="muted">Henüz sohbet yok.</p> : (
+              <ul className="chat-list">
+                {chats.map((c) => (
+                  <li key={c.id}>
+                    <button className="chat-item" onClick={() => setActive(c)}>
+                      <span className="ci-title">{c.title}</span>
+                      <span className="ci-meta small muted">{c.place ? c.place + " · " : ""}{c.messages.length} mesaj · {whenText(c.updated)}</span>
+                      <span className="ci-last small muted">{c.messages[c.messages.length - 1]?.content.replace(/[*#]/g, "").slice(0, 80)}</span>
+                    </button>
+                    <button className="icon-btn ci-del" onClick={() => remove(c.id)} aria-label={`${c.title} sohbetini sil`} title="Sil">🗑</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )
       )}
     </aside>
   );

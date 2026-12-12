@@ -8,3 +8,7 @@ contextBridge.exposeInMainWorld("agriAI", {
   setModel: (model) => ipcRenderer.invoke("ai:setModel", model),
   generate: (body) => ipcRenderer.invoke("ai:generate", body),
 });
+contextBridge.exposeInMainWorld("agriChats", {
+  load: () => ipcRenderer.invoke("chats:load"),
+  save: (json) => ipcRenderer.invoke("chats:save", json),
+});

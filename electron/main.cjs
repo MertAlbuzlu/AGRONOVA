@@ -4,6 +4,8 @@ const { app, BrowserWindow, Menu, net, protocol, shell } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const ai = require("./gemini.cjs");
+const fs = require("node:fs");
+const { ipcMain } = require("electron");
 
 const DIST = path.join(__dirname, "..", "dist");
 // Only the app's own files plus the live data / AI services it calls.
@@ -89,6 +91,15 @@ app.whenReady().then(() => {
   });
   Menu.setApplicationMenu(null);
   ai.register();
+  // Saved AI chats live in a file in the app's data folder (the page's localStorage did not survive restarts).
+  const chatsFile = path.join(app.getPath("userData"), "chats.json");
+  ipcMain.handle("chats:load", () => { try { return fs.readFileSync(chatsFile, "utf8"); } catch { return "[]"; } });
+  ipcMain.handle("chats:save", (_e, json) => {
+    if (typeof json !== "string" || json.length > 5_000_000) return false;
+    try { JSON.parse(json); } catch { return false; }
+    fs.writeFileSync(chatsFile, json);
+    return true;
+  });
   createWindow();
   app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });
