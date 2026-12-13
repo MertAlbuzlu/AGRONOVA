@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { aiChat, aiPlan, planFacts, rulePlan, type ChatMessage, type GrowPlan } from "../ai/assistant";
 import type { ProvinceProfile } from "../domain/profile";
+import type { ClimateHistory } from "../modules/historyService";
 import type { AgriData } from "../engine/planting";
 import ChatThread, { nowTime, type ThreadMessage } from "./ChatThread";
 import { FEATURES } from "../config/agriRules";
@@ -23,11 +24,16 @@ interface Props {
   onOpenSettings: () => void;
   provinceNames: string[]; // for the "Şehir" picker of the growing plan
   onProvince: (name: string) => void;
+  // "İlçe" picker: the same district selection as the province panel (null list: no province selected yet)
+  districts?: { id: number; name: string }[] | null;
+  district?: { id: number; name: string; status: "loading" | "ok" | "error" } | null;
+  onDistrict?: (id: number | null) => void;
+  history?: ClimateHistory | null; // 10-year history of the open place (district or province)
 }
 
 const STAGE_ICON: Record<string, string> = { "Toprak hazırlığı": "🚜", "Tohum / fide / fidan": "🌱", "Ekim / dikim": "🕳️", "Gübreleme": "🧪", "Sulama": "💧", "Bakım ve koruma": "🛡️", "Hasat": "🧺", "Depolama ve satış": "🏪" };
 
-export default function Assistant({ open, onClose, apiKey, agri, profile, product, tab, onTab, context, onOpenSettings, provinceNames, onProvince }: Props) {
+export default function Assistant({ open, onClose, apiKey, agri, profile, product, tab, onTab, context, onOpenSettings, provinceNames, onProvince, districts = null, district = null, onDistrict, history = null }: Props) {
   const [cropKey, setCropKey] = useState<string | null>(product);
   const [plan, setPlan] = useState<GrowPlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,14 +46,14 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
   useEffect(() => { if (loaded.current) saveChatsAsync(chats); }, [chats]);
 
   useEffect(() => { if (product) setCropKey(product); }, [product]);
-  useEffect(() => { setPlan(null); setErr(null); }, [cropKey, profile?.ilId]);
+  useEffect(() => { setPlan(null); setErr(null); }, [cropKey, profile?.ilId, district?.id]);
 
   if (!open) return null;
   const p = profile && cropKey ? profile.productSuitabilityMap[cropKey] : null;
 
   async function makePlan() {
     if (!agri || !profile || !p) return;
-    const facts = planFacts(agri, profile, p);
+    const facts = planFacts(agri, profile, p, { ilce: district?.status === "ok" ? district.name : null, history });
     setErr(null);
     if (!apiKey) { setPlan(rulePlan(facts)); return; }
     setBusy(true);
@@ -105,6 +111,17 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
               {provinceNames.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
+          {districts && districts.length > 0 && (
+            <label className="small">İlçe
+              <select value={district?.id ?? ""} onChange={(e) => onDistrict?.(e.target.value === "" ? null : Number(e.target.value))}>
+                <option value="">İl geneli (il merkezi)</option>
+                {[...districts].sort((a, b) => a.name.localeCompare(b.name, "tr")).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </label>
+          )}
+          {district?.status === "loading" && <p className="small muted">⏳ {district.name} ilçesinin 10 yıllık iklimi yükleniyor…</p>}
+          {district?.status === "error" && <p className="small bad-text">{district.name} ilçe iklimi alınamadı; plan il merkezi verisiyle hazırlanır.</p>}
+          {district?.status === "ok" && <p className="small muted">Plan {district.name} ilçesinin iklimine göre hazırlanır; üretim verisi il geneli (TÜİK).</p>}
           {!profile ? <p className="small muted">Plan için bir şehir seçin.</p> : (
             <>
               <label className="small">Ürün listesi
@@ -114,7 +131,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
                   <optgroup label="Yetişmez">{profile.red.map((k) => <option key={k} value={k}>{profile.productSuitabilityMap[k].crop.name}</option>)}</optgroup>
                 </select>
               </label>
-              <button className="primary" onClick={makePlan} disabled={!p || busy}>{busy ? "Plan hazırlanıyor…" : "Nasıl yetiştiririm? Plan oluştur"}</button>
+              <button className="primary" onClick={makePlan} disabled={!p || busy || district?.status === "loading"}>{busy ? "Plan hazırlanıyor…" : "Nasıl yetiştiririm? Plan oluştur"}</button>
               {!apiKey && <p className="small muted">Yapay zekâ bağlı değil: plan uygulamanın kendi verisinden kurallarla hazırlanır. <button className="link small" onClick={onOpenSettings}>Bağlan</button></p>}
               {err && <p className="error small">{err}</p>}
               {plan && (

@@ -1,7 +1,9 @@
 // In-app AI assistant: free chat about the map/province, and a step-by-step growing plan for one crop.
 // Groq answers from the app's own data; without an API key a rule-based plan is built from the same data.
 import { cropById } from "../data/crops";
-import { periodLabel } from "../domain/calendar";
+import { MONTH_NAMES, periodLabel } from "../domain/calendar";
+import type { ClimateHistory } from "../modules/historyService";
+import { analyzeIrrigation } from "../modules/irrigationAnalysisService";
 import type { ProductSuitability, ProvinceProfile } from "../domain/profile";
 import { WATER_LABEL } from "../domain/water";
 import { selfSufficiency, type AgriData } from "../engine/planting";
@@ -15,11 +17,26 @@ export interface GrowPlan { urun: string; il: string; ozet: string; adimlar: Pla
 const fmt = (n: number) => Math.round(n).toLocaleString("tr-TR");
 
 // Facts the plan is built from, shared by the AI and the rule-based fallback.
-export function planFacts(data: AgriData, profile: ProvinceProfile, p: ProductSuitability) {
+// With a district open, the profile already uses the district's climate; `place` names it and adds its 10-year history.
+export function planFacts(data: AgriData, profile: ProvinceProfile, p: ProductSuitability, place: { ilce?: string | null; history?: ClimateHistory | null } = {}) {
   const ss = selfSufficiency(data, p.crop);
   const engine = p.crop.engineId ? cropById(p.crop.engineId) : null;
+  const h = place.history ?? null;
+  // The irrigation method comes from the same analysis as the irrigation card (e.g. no drip for close-sown alfalfa).
+  const irr = analyzeIrrigation({ province: profile.ilId, crop: p, drought: null, soil: null });
+  const rec = irr?.recommended ? irr.methods.find((m) => m.method === irr.recommended)! : null;
+  const months = (ms: number[]) => ms.map((m) => ({ ay: MONTH_NAMES[m - 1], donGunuOrani_yuzde: Math.round(h!.months[m - 1].frostPct), yagisliGunOrani_yuzde: Math.round(h!.months[m - 1].wetPct) }));
   return {
     il: profile.ilId,
+    ilce: place.ilce ?? null,
+    yer: place.ilce ? `${profile.ilId} › ${place.ilce}` : profile.ilId,
+    iklimKaynagi: place.ilce ? `${place.ilce} ilçe merkezi, Open-Meteo ERA5 2016–2025 (üretim verisi il geneli, TÜİK)` : "il merkezi, NASA POWER 2016–2025",
+    sulama: irr && irr.netIrrigationMm > 0 ? {
+      onerilenYontem: rec?.label ?? null, suTuketimi_m3_da: rec?.waterM3Da ?? null,
+      uygunYontemler: irr.methods.filter((m) => m.suitable).map((m) => m.label),
+      uygunOlmayanlar: irr.methods.filter((m) => !m.suitable).map((m) => `${m.label} (${m.suitabilityNote})`),
+    } : null,
+    gecmis10Yil: h ? { donem: h.period, ekimAylari: months(p.calendar.plantingMonths), hasatAylari: months(p.calendar.harvestMonths) } : null,
     kisTipi: profile.regime,
     urun: p.crop.name,
     yontem: p.crop.method,
@@ -41,7 +58,7 @@ type Facts = ReturnType<typeof planFacts>;
 export function rulePlan(f: Facts): GrowPlan {
   const seed = f.yontem === "fidan" ? "Sertifikalı, virüssüz fidan alın (İl Tarım Müdürlüğü onaylı fidanlık)." : f.yontem === "fide" ? "Sağlıklı, kök yapısı güçlü fide kullanın." : f.yontem === "yumru/soğan" ? "Hastalıksız tohumluk yumru/arpacık kullanın." : "Sertifikalı tohum kullanın; bölgeye uygun çeşit seçin.";
   const water = f.su.sulamaM3Da > 0
-    ? [`Sezonda yaklaşık ${fmt(f.su.sulamaM3Da)} m³/dekar su verin (damla sulama).`, "Sabah erken veya akşam sulayın."]
+    ? [`Sezonda yaklaşık ${fmt(f.su.sulamaM3Da)} m³/dekar net su gerekir${f.sulama?.onerilenYontem ? `; önerilen yöntem ${f.sulama.onerilenYontem.toLocaleLowerCase("tr")} (yaklaşık ${fmt(f.sulama.suTuketimi_m3_da ?? 0)} m³/dekar)` : ""}.`, "Sabah erken veya akşam sulayın."]
     : ["Yağış yeterli; kurak haftalarda destek sulaması yapın.", "Su birikmesine karşı drenaj açın."];
   const steps: PlanStep[] = [
     { asama: "Toprak hazırlığı", zaman: `${f.ekimDikim} öncesi`, yapilacaklar: ["Toprak analizi yaptırın (pH, organik madde, azot).", "Toprağı sürün, yabani otları temizleyin.", "Yanmış çiftlik gübresi karıştırın."], ipucu: "Analiz sonucuna göre gübre vermek maliyeti düşürür." },
@@ -53,14 +70,19 @@ export function rulePlan(f: Facts): GrowPlan {
     { asama: "Hasat", zaman: f.hasat, yapilacaklar: [`Hasat zamanı: ${f.hasat}.`, "Ürünü olgunluğunda, kuru havada toplayın."], ipucu: f.ortalamaVerim ? `Türkiye ortalama verimi: ${f.ortalamaVerim}.` : "Erken veya geç hasat kaliteyi düşürür." },
     { asama: "Depolama ve satış", zaman: `${f.hasat} sonrası`, yapilacaklar: ["Serin, kuru ve havadar yerde depolayın.", f.kendineYeterlilikYuzde != null && f.kendineYeterlilikYuzde < 100 ? `Türkiye ihtiyacının %${f.kendineYeterlilikYuzde}'ini üretiyor; iç pazarda talep var.` : "Kooperatif veya lisanslı depo üzerinden satışı değerlendirin."], ipucu: "Toplu satış için üretici birliklerine katılın." },
   ];
-  const dikkat = [...(f.uygunluk.durum === "yetişmez" ? [`Bu ilde ${f.urun} için iklim uygun değil: ${f.uygunluk.gerekceler[0]}`] : []), ...(f.not ? [f.not] : [])];
-  return { urun: f.urun, il: f.il, ozet: `${f.il} için ${f.urun} yetiştirme planı (${f.ekimDikim} ${f.yontem === "fidan" || f.yontem === "fide" ? "dikim" : "ekim"}, ${f.hasat} hasat).`, adimlar: steps, dikkat, kaynak: "kural tabanlı" };
+  // Measured frost in the planting months (last 10 years) is worth a warning of its own.
+  const frosty = f.gecmis10Yil?.ekimAylari.filter((m) => m.donGunuOrani_yuzde >= 20) ?? [];
+  const frostNote = frosty.length ? [`Ekim/dikim aylarında don riski: son 10 yılda don görülen gün oranı ${frosty.map((m) => `${m.ay} %${m.donGunuOrani_yuzde}`).join(", ")}. Fideleri örtüyle koruyun, ekimi don geçince yapın.`] : [];
+  const dikkat = [...(f.uygunluk.durum === "yetişmez" ? [`Bu ${f.ilce ? "ilçede" : "ilde"} ${f.urun} için iklim uygun değil: ${f.uygunluk.gerekceler[0]}`] : []), ...frostNote, ...(f.not ? [f.not] : [])].slice(0, 3);
+  return { urun: f.urun, il: f.yer, ozet: `${f.yer} için ${f.urun} yetiştirme planı (${f.ekimDikim} ${f.yontem === "fidan" || f.yontem === "fide" ? "dikim" : "ekim"}, ${f.hasat} hasat).`, adimlar: steps, dikkat, kaynak: "kural tabanlı" };
 }
 
 const PLAN_SYSTEM = `Sen AGRI BRAIN'in tarım danışmanısın. Türkiye'de bir çiftçiye verilen ilde verilen ürünü sıfırdan nasıl yetiştireceğini adım adım anlat.
 Sana uygulamanın gerçek verileri (TÜİK üretimi, ekim/hasat takvimi, su dengesi, azot ihtiyacı) JSON olarak verilecek. Bu sayılara dayan, uydurma.
 Aşamalar sırasıyla: ${STAGES.join(", ")}. Her aşama için zaman, 2-4 kısa yapılacak madde ve bir ipucu yaz.
-Dil: sade, kısa cümleler, teknik terimi açıklayarak. dikkat: en fazla 3 önemli uyarı (iklim uyumsuzluğu, su açığı, don vb.).`;
+Dil: sade, kısa cümleler, teknik terimi açıklayarak. dikkat: en fazla 3 önemli uyarı (iklim uyumsuzluğu, su açığı, don vb.).
+Sulama aşamasında yöntemi yalnızca 'sulama.onerilenYontem' ve 'sulama.uygunYontemler' içinden seç; 'uygunOlmayanlar' listesindeki yöntemi önerme.
+'ilce' doluysa planı o ilçe için yaz (iklim ve su verileri o ilçenin; üretim verisi il geneli). 'gecmis10Yil' içindeki ekim ve hasat aylarının don ve yağışlı gün oranlarını zamanlama ve uyarılarda kullan; bunlar son 10 yılın ölçümüdür.`;
 
 const PLAN_SCHEMA = {
   type: "object", additionalProperties: false, required: ["ozet", "adimlar", "dikkat"],
@@ -76,7 +98,7 @@ const PLAN_SCHEMA = {
 export async function aiPlan(apiKey: string, f: Facts): Promise<GrowPlan> {
   const text = await generate(apiKey, { system: PLAN_SYSTEM, messages: [{ role: "user", content: JSON.stringify(f) }], schema: PLAN_SCHEMA, maxTokens: 3000 });
   const out = JSON.parse(text) as Omit<GrowPlan, "urun" | "il" | "kaynak">;
-  return { ...out, urun: f.urun, il: f.il, kaynak: "yapay zekâ" };
+  return { ...out, urun: f.urun, il: f.yer, kaynak: "yapay zekâ" };
 }
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };

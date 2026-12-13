@@ -103,3 +103,26 @@ describe("districts", () => {
     expect(ilce.drought!.annualPrecip).not.toBe(il.drought!.annualPrecip);
   });
 });
+
+describe("growing plan with a district", () => {
+  it("names the district, adds the planting-month frost history and warns about frost", async () => {
+    const { planFacts, rulePlan } = await import("../ai/assistant");
+    const { buildProvinceProfile } = await import("../domain/profile");
+    const van = prov("Van");
+    const profile = buildProvinceProfile(agri, "Van", van.climate!);
+    const p = profile.productSuitabilityMap["bugday"];
+    const f = planFacts(agri, profile, p, { ilce: "Erciş", history: van.history });
+    expect(f.yer).toBe("Van › Erciş");
+    expect(f.iklimKaynagi).toMatch(/Erciş ilçe merkezi/);
+    expect(f.gecmis10Yil!.ekimAylari.map((m) => m.ay)).toEqual(p.calendar.plantingMonths.map((m) => ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"][m - 1]));
+    const plan = rulePlan(f);
+    expect(plan.il).toBe("Van › Erciş");
+    expect(plan.ozet).toMatch(/^Van › Erciş için Buğday/);
+    if (f.gecmis10Yil!.ekimAylari.some((m) => m.donGunuOrani_yuzde >= 20)) expect(plan.dikkat.join(" ")).toMatch(/don görülen gün oranı/);
+    // irrigation method from the irrigation analysis: wheat is close-sown, so no drip
+    expect(f.sulama?.uygunOlmayanlar.join(" ")).toMatch(/Damla sulama/);
+    if (f.sulama) expect(plan.adimlar.find((s) => s.asama === "Sulama")!.yapilacaklar.join(" ")).not.toMatch(/damla/i);
+    // without a district the plan stays province-level
+    expect(rulePlan(planFacts(agri, profile, p)).il).toBe("Van");
+  });
+});
