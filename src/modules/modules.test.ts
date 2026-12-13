@@ -27,7 +27,7 @@ describe("cropComparisonService", () => {
     expect(arpa.dims.water.score).toBeGreaterThan(bugday.dims.water.score); // 400 vs 450 mm/season
     expect(arpa.dims.resilience.score).toBeGreaterThanOrEqual(bugday.dims.resilience.score);
     expect(r.winner).toBe("arpa");
-    expect(r.reason).toMatch(/^Arpa öne çıkıyor: Buğday'a göre su ihtiyacı daha düşük/);
+    expect(r.reason).toMatch(/^Arpa öne çıkıyor: buğdaya göre su ihtiyacı daha düşük/);
     expect(r.uncertain).toBe(false);
     expect(arpa.dims.water.basis).toMatch(/FAO/);
   });
@@ -77,7 +77,7 @@ describe("waterDroughtService", () => {
     const arpa = alt.alternatives.find((a) => a.key === "arpa")!;
     expect(arpa.savingPct).toBe(Math.round((1 - 400 / 650) * 100)); // 38 %, from FAO seasonal water use
     expect(alt.alternatives.every((a) => a.needMm < 650)).toBe(true);
-    expect(alt.message).toMatch(/Şeker pancarı'na kıyasla.*Tahmini su tasarrufu: %38/);
+    expect(alt.message).toMatch(/şeker pancarına kıyasla.*Tahmini su tasarrufu: %38/);
   });
   it("no alternatives when there is no water pressure", () => {
     const alt = lowerWaterAlternatives(profileOf("Ardahan"), "arpa", analyzeDrought(climateOf("Ardahan").now)); // humid, rain covers barley
@@ -185,12 +185,15 @@ describe("climateScenarioService", () => {
 
 describe("Turkish suffixes", () => {
   it("dative and ablative follow vowel harmony and buffers", () => {
-    expect(dative("Buğday")).toBe("Buğday'a");
-    expect(dative("Arpa")).toBe("Arpa'ya");
-    expect(dative("Şeker pancarı")).toBe("Şeker pancarı'na");
-    expect(dative("Mısır (dane)")).toBe("Mısır'a");
-    expect(ablative("Fındık")).toBe("Fındık'tan");
-    expect(ablative("Elma")).toBe("Elma'dan");
+    expect(dative("Buğday")).toBe("buğdaya");
+    expect(dative("Şeker pancarı")).toBe("şeker pancarına");
+    expect(ablative("Fındık")).toBe("fındıktan");
+    expect(ablative("Elma")).toBe("elmadan");
+    expect(dative("Fındık")).toBe("fındığa");
+    expect(dative("Pamuk")).toBe("pamuğa");
+    expect(dative("Arpa")).toBe("arpaya");
+    expect(dative("Antep fıstığı")).toBe("antep fıstığına");
+    expect(dative("Mısır (dane)")).toBe("mısıra");
   });
 });
 

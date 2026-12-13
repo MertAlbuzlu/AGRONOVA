@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:e2e": "vite build && node e2e/ui-e2e.mjs",
     "data": "node scripts/prepare-data.mjs",
     "app": "vite build && electron .",
     "dist:win": "vite build && electron-builder --win",

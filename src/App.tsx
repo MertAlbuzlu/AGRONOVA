@@ -7,6 +7,7 @@ import FutureSwitch from "./components/FutureSwitch";
 import SettingsDialog, { loadSettings } from "./components/SettingsDialog";
 import { currentWeather, districtClimate, forecast, hourly48, soil as fetchSoil, loadAgri, loadDistricts, loadProvinces, type Current, type DistrictClimate, type DistrictFeature, type Live, type Province } from "./services/live";
 import { FEATURES, RULES, type OperationType } from "./config/agriRules";
+import { storeGet, storeSet } from "./services/store";
 import { deriveDashboard } from "./modules/dashboard";
 import { defaultCompareKeys } from "./modules/cropComparisonService";
 import { BASE_SCENARIO, type Scenario } from "./modules/climateScenarioService";
@@ -54,6 +55,18 @@ export default function App() {
     load();
     const t = setInterval(load, 10 * 60 * 1000); // Open-Meteo updates hourly; refresh every 10 min
     return () => clearInterval(t);
+  }, [provinces]);
+
+  // Demo provinces: keep their forecasts saved, so the demo runs even when Open-Meteo is rate-limited or offline.
+  // Copies younger than their max age are reused, so this costs no requests on most starts.
+  useEffect(() => {
+    if (!provinces) return;
+    (async () => {
+      for (const n of ["Van", "Adana", "Konya"]) {
+        const p = provinces.find((x) => x.name === n);
+        if (p) { await forecast(p).catch(() => undefined); await hourly48(p).catch(() => undefined); }
+      }
+    })();
   }, [provinces]);
 
   // Every province's crop profile, computed once: drives the product map colours and the panels.
@@ -181,8 +194,8 @@ export default function App() {
   const dashboard = useDeferredValue(dashboardRaw); // keeps slider dragging smooth
 
   // Presentation (dark) mode and the jury demo guide.
-  const [dark, setDark] = useState(() => localStorage.getItem("ab-theme") === "dark");
-  useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; localStorage.setItem("ab-theme", dark ? "dark" : "light"); }, [dark]);
+  const [dark, setDark] = useState(() => storeGet("ab-theme") === "dark");
+  useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; storeSet("ab-theme", dark ? "dark" : "light"); }, [dark]);
   const [demo, setDemo] = useState<number | null>(null);
   const pendingDistrict = useRef<string | null>(null); // demo: open this district once the province's districts are loaded
   useEffect(() => {

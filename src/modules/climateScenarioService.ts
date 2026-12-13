@@ -45,10 +45,13 @@ export function applyScenario(c: ClimateSummary, { dT, dP }: Scenario): ClimateS
 
 /** Province profile under a scenario: shifted climate and crop water needs scaled with ET₀. */
 export function scenarioProfile(agri: AgriData, province: string, climate: { now: ClimateSummary; y2050: ClimateSummary }, s: Scenario): { profile: ProvinceProfile; climate: ClimateSummary } {
-  if (isBase(s)) return { profile: buildProvinceProfile(agri, province, climate), climate: climate.now };
+  const today = buildProvinceProfile(agri, province, climate);
+  if (isBase(s)) return { profile: today, climate: climate.now };
   const shifted = applyScenario(climate.now, s);
   const scaled: AgriData = { ...agri, catalog: agri.catalog.map((c) => ({ ...c, waterNeed: Math.round(c.waterNeed * shifted.et0Ratio) })) };
-  return { profile: buildProvinceProfile(scaled, province, { now: shifted, y2050: climate.y2050 }), climate: shifted };
+  // Water balance on today's growing season: warming may move the calendar, but must not move more rain into the season.
+  const seasonOf = (key: string) => { const p = today.productSuitabilityMap[key]; return p.calendar.plantingMonths.length ? p.calendar.plantingMonths : p.crop.windows["ılıman"]; };
+  return { profile: buildProvinceProfile(scaled, province, { now: shifted, y2050: climate.y2050 }, seasonOf), climate: shifted };
 }
 
 export interface ScoreDelta { key: string; name: string; icon: string; base: number; scenario: number; delta: number; why: string; waterNeed: number; resilience: number }
@@ -73,12 +76,18 @@ export function runScenario(agri: AgriData, province: string, climate: { now: Cl
   const drought = isBase(s) ? baseDrought : analyzeDrought(sim.climate);
   const keys = Object.keys(base.profile.productSuitabilityMap);
   const baseScores = Object.fromEntries(keys.map((k) => [k, scoreCrop(base.profile.productSuitabilityMap[k], base.climate, baseDrought, today)]));
-  const scores = isBase(s) ? baseScores : Object.fromEntries(keys.map((k) => [k, scoreCrop(sim.profile.productSuitabilityMap[k], sim.climate, drought, today)]));
   const cfg = RULES.scenario;
+  const gap = (p: ProvinceProfile, k: string) => p.productSuitabilityMap[k].waterBalance.requirement - p.productSuitabilityMap[k].waterBalance.effectiveRain;
+  const capped = new Set<string>();
+  const scores = isBase(s) ? baseScores : Object.fromEntries(keys.map((k) => {
+    const n = scoreCrop(sim.profile.productSuitabilityMap[k], sim.climate, drought, today);
+    if (gap(sim.profile, k) - gap(base.profile, k) >= cfg.capGainWhenGapGrowsMm && n.overall > baseScores[k].overall) { capped.add(k); return [k, { ...n, overall: baseScores[k].overall }]; }
+    return [k, n];
+  }));
   const deltas: ScoreDelta[] = keys.filter((k) => base.profile.productSuitabilityMap[k].status === "YESIL").map((k) => {
     const b = baseScores[k], n = scores[k];
     const worst = (["water", "resilience", "conditions"] as const).map((d) => ({ d, diff: n.dims[d].score - b.dims[d].score })).sort((x, y) => x.diff - y.diff)[0];
-    const why = n.overall < b.overall
+    const why = capped.has(k) ? "ısınma sezonu açsa da su açığı büyüyor; puan artışı sayılmadı" : n.overall < b.overall
       ? worst.d === "water" ? "su ihtiyacı artıyor, yağış karşılamıyor" : worst.d === "resilience" ? "sıcak/kurak koşullara dayanıklılığı azalıyor" : "iklim sınırlarına yaklaşıyor"
       : "su ve sıcaklık değişimine dayanıklı";
     return { key: k, name: n.name, icon: n.icon, base: b.overall, scenario: n.overall, delta: n.overall - b.overall, why, waterNeed: sim.profile.productSuitabilityMap[k].waterBalance.requirement, resilience: n.dims.resilience.score };

@@ -8,6 +8,11 @@ contextBridge.exposeInMainWorld("agriAI", {
   setModel: (model) => ipcRenderer.invoke("ai:setModel", model),
   generate: (body) => ipcRenderer.invoke("ai:generate", body),
 });
+// Data cache and preferences, kept in a file in the app's data folder (src/services/store.ts).
+contextBridge.exposeInMainWorld("agriStore", {
+  get: (key) => ipcRenderer.sendSync("store:get", key),
+  set: (key, value) => ipcRenderer.send("store:set", key, value),
+});
 contextBridge.exposeInMainWorld("agriChats", {
   load: () => ipcRenderer.invoke("chats:load"),
   save: (json) => ipcRenderer.invoke("chats:save", json),

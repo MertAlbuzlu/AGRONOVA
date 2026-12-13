@@ -99,6 +99,9 @@ export const RULES = {
     frostDaysPerDegree: 8,
     hotDaysPerDegree: 6,
     riskDrop: 5, // score drop that puts a crop "at risk"
+    // If a crop's water gap (need − effective rain) grows by at least this much, its overall score may not rise:
+    // warming can open the season for cotton or rice, but with a bigger water gap that is not an improvement.
+    capGainWhenGapGrowsMm: 50,
     resilientMinScore: 50,
     listMax: 5,
     debounceMs: 150,

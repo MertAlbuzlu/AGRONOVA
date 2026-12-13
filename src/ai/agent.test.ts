@@ -39,6 +39,19 @@ describe("16-day plan", () => {
   });
 });
 
+describe("guard: out-of-season heat stress", () => {
+  const heat = (): AgentOutput => ({ ozet: "", uyarilar: [], iklim2050: "", kararlar: [{ tur: "koruma", baslik: "Isı stresi takibi", eylem: "Sıcak saatlerde sulayın", tarih: null, miktar: null, birim: null, guven: 0.6, gerekce: "", kaynaklar: [] }] });
+  it("a heat-stress decision without any hot day is removed and reported", () => {
+    const cold = ctx({ tahmin16: ctx().tahmin16.map((d) => ({ ...d, tmax: 8 })) });
+    const g = guard(heat(), cold, "ai");
+    expect(g.kararlar).toEqual([]);
+    expect(g.duzeltmeler[0]).toMatch(/ısı stresi kararı kaldırıldı/);
+  });
+  it("kept when the forecast has a hot day", () => {
+    expect(guard(heat(), ctx(), "ai").kararlar).toHaveLength(1); // fixture has 34 °C days
+  });
+});
+
 describe("analysis steps follow the loop's crop", () => {
   it("step 3 names the chosen crop, not the panel's comparison set", async () => {
     const { buildDecisionTrace } = await import("../modules/aiAdvisorService");

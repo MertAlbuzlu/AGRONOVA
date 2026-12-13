@@ -1,7 +1,8 @@
 // Live data: Open-Meteo (weather, ET0, soil moisture) and ISRIC SoilGrids (soil texture, organic carbon).
-// Every fetch keeps its last good result in localStorage so a demo survives a network outage.
+// Every fetch keeps its last good result (services/store.ts: a file in the desktop app) so a demo survives an outage.
 import { DEFAULT_SOIL, textureOf, type ClimateSummary, type DayWeather, type Soil } from "../engine/engine";
 import type { ClimateHistory } from "../modules/historyService";
+import { storeGet, storeSet } from "./store";
 
 export interface Province { id: number; name: string; iso: string; lat: number; lon: number; climate: { now: ClimateSummary; y2050: ClimateSummary } | null; history?: ClimateHistory }
 /** CMIP6 monthly change to 2040–2059 (added °C to Tmax/Tmin, precipitation ratio), January first. */
@@ -9,16 +10,34 @@ export interface MonthDelta { dx: number; dn: number; pr: number }
 export interface Current { temp: number; feels: number; humidity: number; wind: number; precip: number; code: number }
 export interface Live<T> { data: T; fetchedAt: string; cached: boolean }
 
-async function cachedFetch<T>(key: string, url: string, map: (j: any) => T, timeoutMs = 12000): Promise<Live<T>> {
+// Open-Meteo counts every location of a request as a call (81 provinces = 81 calls; free tier 5 000/hour), so:
+// a copy younger than maxAgeMs is reused without a request, and after HTTP 429 the host is paused until its
+// retry-after (default 15 min) while the last good copy is shown (marked "cached").
+const pausedUntil = new Map<string, number>();
+const DEFAULT_PAUSE_MS = 15 * 60 * 1000;
+function readCache<T>(key: string): Live<T> | null {
+  try { const s = storeGet(key); return s ? (JSON.parse(s) as Live<T>) : null; } catch { return null; }
+}
+async function cachedFetch<T>(key: string, url: string, map: (j: any) => T, { timeoutMs = 12000, maxAgeMs = 0 }: { timeoutMs?: number; maxAgeMs?: number } = {}): Promise<Live<T>> {
+  const old = readCache<T>(key);
+  if (old && maxAgeMs > 0 && Date.now() - Date.parse(old.fetchedAt) < maxAgeMs) return { ...old, cached: false };
+  const host = new URL(url).host;
   try {
+    const wait = (pausedUntil.get(host) ?? 0) - Date.now();
+    if (wait > 0) throw new Error(`istek sınırı; ${Math.ceil(wait / 60000)} dk sonra yeniden denenecek`);
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (res.status === 429) {
+      const ra = Number(res.headers.get("retry-after"));
+      pausedUntil.set(host, Date.now() + (ra > 0 ? ra * 1000 : DEFAULT_PAUSE_MS));
+      // Reached only when no saved copy exists (otherwise the catch below returns it): say so, and when it retries.
+      throw new Error(`istek sınırı (429); kayıtlı veri yok, ${Math.ceil(((pausedUntil.get(host) ?? 0) - Date.now()) / 60000)} dk sonra yeniden denenecek`);
+    }
     if (!res.ok) throw new Error(`${res.status}`);
     const live = { data: map(await res.json()), fetchedAt: new Date().toISOString(), cached: false };
-    try { localStorage.setItem(key, JSON.stringify(live)); } catch { /* quota: ignore */ }
+    storeSet(key, JSON.stringify(live));
     return live;
   } catch (e) {
-    const old = localStorage.getItem(key);
-    if (old) return { ...JSON.parse(old), cached: true };
+    if (old) return { ...old, cached: true };
     throw e;
   }
 }
@@ -43,7 +62,8 @@ export function currentWeather(ps: { lat: number; lon: number }[], key = "om-cur
     (j) => (Array.isArray(j) ? j : [j]).map((x: any) => ({
       temp: x.current.temperature_2m, feels: x.current.apparent_temperature, humidity: x.current.relative_humidity_2m,
       wind: x.current.wind_speed_10m, precip: x.current.precipitation, code: x.current.weather_code,
-    }))
+    })),
+    { maxAgeMs: 9 * 60 * 1000 } // the app refreshes every 10 min
   );
 }
 
@@ -58,7 +78,8 @@ export function forecast(p: Province) {
         precip: j.daily.precipitation_sum[i] ?? 0, et0: j.daily.et0_fao_evapotranspiration[i] ?? 0,
       })),
       soilMoisture: j.hourly?.soil_moisture_9_to_27cm?.find((v: number | null) => v != null) ?? null,
-    })
+    }),
+    { maxAgeMs: 60 * 60 * 1000 }
   );
 }
 
@@ -72,7 +93,8 @@ export function hourly48(p: Province) {
       time, temp: j.hourly.temperature_2m[i], humidity: j.hourly.relative_humidity_2m[i], wind: j.hourly.wind_speed_10m[i],
       precipProb: j.hourly.precipitation_probability?.[i] ?? null, precip: j.hourly.precipitation?.[i] ?? 0,
       code: j.hourly.weather_code?.[i] ?? null, cape: j.hourly.cape?.[i] ?? null, soilMoisture: j.hourly.soil_moisture_3_to_9cm?.[i] ?? null,
-    }))
+    })),
+    { maxAgeMs: 30 * 60 * 1000 }
   );
 }
 
@@ -91,7 +113,7 @@ export async function soil(p: Province): Promise<Soil> {
         if (clay == null || sand == null) throw new Error("no soil data");
         return { clay: Math.round(clay), sand: Math.round(sand), soc: Math.round(soc ?? 10), texture: textureOf(clay, sand), source: "ISRIC SoilGrids (canlı)" };
       },
-      8000
+      { timeoutMs: 8000, maxAgeMs: 7 * 24 * 60 * 60 * 1000 } // soil does not change from day to day
     );
     return live.cached ? { ...live.data, source: "ISRIC SoilGrids (önbellek)" } : live.data;
   } catch {

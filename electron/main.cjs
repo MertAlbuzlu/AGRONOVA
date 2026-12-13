@@ -100,6 +100,22 @@ app.whenReady().then(() => {
     fs.writeFileSync(chatsFile, json);
     return true;
   });
+  // Data cache and preferences (src/services/store.ts): in memory, written to store.json at most every 2 s and on quit.
+  const storeFile = path.join(app.getPath("userData"), "store.json");
+  let store = {};
+  try { store = JSON.parse(fs.readFileSync(storeFile, "utf8")); } catch { store = {}; }
+  let pending = null;
+  const flush = () => { if (pending) { clearTimeout(pending); pending = null; } try { fs.writeFileSync(storeFile, JSON.stringify(store)); } catch { /* disk full: keep in memory */ } };
+  const KEY = /^[\w:.-]{1,80}$/;
+  ipcMain.on("store:get", (e, key) => { e.returnValue = typeof key === "string" && KEY.test(key) ? store[key] ?? null : null; });
+  ipcMain.on("store:set", (_e, key, value) => {
+    if (typeof key !== "string" || !KEY.test(key) || typeof value !== "string" || value.length > 2_000_000) return;
+    store[key] = value;
+    const total = Object.values(store).reduce((s, v) => s + v.length, 0);
+    if (total > 20_000_000) for (const k of Object.keys(store)) if (k.startsWith("om-") && k !== key) { delete store[k]; break; } // keep it bounded
+    if (!pending) pending = setTimeout(flush, 2000);
+  });
+  app.on("before-quit", flush);
   createWindow();
   app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });

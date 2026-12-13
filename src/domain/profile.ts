@@ -24,7 +24,9 @@ export interface ProvinceProfile {
   red: string[]; // KIRMIZI keys
 }
 
-export function buildProvinceProfile(data: AgriData, ilId: string, climate: { now: ClimateSummary; y2050: ClimateSummary }): ProvinceProfile {
+// waterMonthsOf: planting months to use for the water balance (the what-if scenario passes today's, so warming that
+// shifts the calendar cannot inflate the seasonal share of a smaller rain total).
+export function buildProvinceProfile(data: AgriData, ilId: string, climate: { now: ClimateSummary; y2050: ClimateSummary }, waterMonthsOf?: (cropKey: string) => number[] | undefined): ProvinceProfile {
   const regime = regimeOf(climate.now);
   const mine = data.provinces[ilId] ?? {};
   const map: Record<string, ProductSuitability> = {};
@@ -34,7 +36,7 @@ export function buildProvinceProfile(data: AgriData, ilId: string, climate: { no
     const localShare = total ? (localTon / total) * 100 : 0;
     const calendar = seasonality(crop, regime);
     // Crops with no window in this regime still need a season for the water estimate: use the mild one.
-    const months = calendar.plantingMonths.length ? calendar.plantingMonths : crop.windows["ılıman"];
+    const months = waterMonthsOf?.(crop.key) ?? (calendar.plantingMonths.length ? calendar.plantingMonths : crop.windows["ılıman"]);
     const waterBalance = computeWaterBalance({ annualPrecip: climate.now.annualPrecip, waterNeed: crop.waterNeed, plantingMonths: months, method: crop.method });
     const s = classify({ crop, regime, now: climate.now, y2050: climate.y2050, localTon, localShare, water: waterBalance });
     map[crop.key] = { ...s, crop, waterBalance, calendar, localTon, localShare };

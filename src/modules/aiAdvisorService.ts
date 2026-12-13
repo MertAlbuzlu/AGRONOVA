@@ -203,6 +203,8 @@ export async function askAdvisor(apiKey: string, fullContext: AdvisorContext, hi
   try {
     const raw = await generate(apiKey, { system: `${CHAT_SYSTEM}${ADVISOR_RULES}\n\nUygulama verileri:\n${JSON.stringify(context)}`, messages: history.slice(-12), maxTokens: 1200 });
     const { answer, confidence } = parseAdvisorReply(raw);
+    // The model wrote only the confidence line (or nothing usable): answer from the same data instead of an empty bubble.
+    if (!answer.trim()) return fallback("Yapay zekâ boş cevap verdi; cevap uygulamanın kurallarıyla hazırlandı.");
     return { text: answer, source: "ai", confidence: confidence ?? dataConfidence(context), evidence, notice: null, call: lastCallInfo(), check: checkNumbers(answer, context), contextFields: Object.values(context).filter((v) => v != null && !(Array.isArray(v) && !v.length)).length };
   } catch (e) {
     return fallback(`Groq yanıt vermedi (${(e as Error).message}) — kural tabanlı cevap gösteriliyor.`);

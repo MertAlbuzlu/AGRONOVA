@@ -29,7 +29,7 @@ export function scale(colors: string[], t: number): string {
   return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(",")})`;
 }
 
-export const weatherColor = (id: WeatherLayerId, v: number | null) => (v == null ? NO_DATA : scale(WEATHER[id].colors, (v - WEATHER[id].min) / (WEATHER[id].max - WEATHER[id].min)));
+export const weatherColor = (id: WeatherLayerId, v: number | null) => (v == null || !Number.isFinite(v) ? NO_DATA : scale(WEATHER[id].colors, (v - WEATHER[id].min) / (WEATHER[id].max - WEATHER[id].min)));
 
 // Province share (%) of national production for a crop group (sum of its crops' TÜİK codes).
 export function groupShares(data: AgriData, groupKey: string): Record<string, number> {

@@ -1,5 +1,6 @@
 // Autonomous decision loop: SENSE (live data) -> COMPUTE (engine) -> DECIDE (Groq) -> GUARD (safety rules) -> ACT (autonomy level).
 import { generate } from "./bridge";
+import { RULES } from "../config/agriRules";
 import type { Crop } from "../data/crops";
 import type { FertilizerPlan, IrrigationPlan, Soil, StageInfo, Suitability, YieldForecast } from "../engine/engine";
 import type { Current, Province } from "../services/live";
@@ -169,5 +170,13 @@ export function guard(out: AgentOutput, ctx: Context, mode: "ai" | "kural"): Gua
     }
     return x;
   });
-  return { ...out, kararlar, mode, duzeltmeler: fixes };
+  // Heat-stress decisions need a hot day in the forecast; otherwise they are noise (the model sometimes adds them in winter).
+  const hottest = Math.max(-99, ...ctx.tahmin16.map((d) => d.tmax));
+  const kept = kararlar.filter((x) => {
+    // Turkish lower case first: JS /i would fold "I" to "i", missing "Isı" → "ısı".
+    const heat = /ısı stres|sıcak stres|aşırı sıcak|sıcaklık stres/.test(`${x.baslik} ${x.eylem}`.toLocaleLowerCase("tr"));
+    if (heat && hottest < RULES.risk.heatWarnC) { fixes.push(`"${x.baslik}": 16 günde en yüksek ${hottest} °C (eşik ${RULES.risk.heatWarnC} °C); ısı stresi kararı kaldırıldı`); return false; }
+    return true;
+  });
+  return { ...out, kararlar: kept, mode, duzeltmeler: fixes };
 }

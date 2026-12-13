@@ -5,6 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Legend } from "../map/layers";
 import { weatherText, type Current, type DistrictFeature, type Province } from "../services/live";
+import { storeGet, storeSet } from "../services/store";
 
 const SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 // Open-licence base shipped with the app: NASA Blue Marble (public domain), zoom 5–8 (scripts/fetch-basemap.mjs).
@@ -40,7 +41,7 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
   const home = useRef<L.LatLngBounds | null>(null);
   const dLayer = useRef<L.GeoJSON | null>(null);
   const esri = useRef<L.TileLayer | null>(null);
-  const [basemap, setBasemap] = useState<Basemap>(() => (localStorage.getItem("ab-basemap") === "nasa" ? "nasa" : "esri"));
+  const [basemap, setBasemap] = useState<Basemap>(() => (storeGet("ab-basemap") === "nasa" ? "nasa" : "esri"));
   const props = useRef({ provinces, current, fill, tooltipLines, selected, onSelect, districtFill, districtCurrent, selectedDistrict, onDistrict });
   props.current = { provinces, current, fill, tooltipLines, selected, onSelect, districtFill, districtCurrent, selectedDistrict, onDistrict };
 
@@ -116,7 +117,7 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
     const map = mapRef.current, layer = esri.current;
     if (!map || !layer) return;
     if (basemap === "esri") layer.addTo(map); else layer.remove();
-    localStorage.setItem("ab-basemap", basemap);
+    storeSet("ab-basemap", basemap);
   }, [basemap]);
 
   // District layer: rebuilt when the province (and so its district list) changes.
