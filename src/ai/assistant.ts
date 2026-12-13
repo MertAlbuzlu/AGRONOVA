@@ -28,7 +28,7 @@ export function planFacts(data: AgriData, profile: ProvinceProfile, p: ProductSu
     uygunluk: { durum: p.status === "YESIL" ? "yetişir" : "yetişmez", seviye: p.suitabilityLevel, gerekceler: p.reason },
     ilUretimiTon: Math.round(p.localTon),
     turkiyePayiYuzde: +p.localShare.toFixed(1),
-    su: { durum: WATER_LABEL[p.waterBalance.status], ihtiyacMm: p.waterBalance.requirement, etkiliYagisMm: p.waterBalance.effectiveRain, sulamaM3Ha: p.waterBalance.irrigationM3PerHa },
+    su: { durum: WATER_LABEL[p.waterBalance.status], ihtiyacMm: p.waterBalance.requirement, etkiliYagisMm: p.waterBalance.effectiveRain, sulamaM3Da: Math.round(p.waterBalance.irrigationM3PerHa / 10) },
     kendineYeterlilikYuzde: ss?.percent == null ? null : Math.round(ss.percent),
     yillikIthalatTon: ss?.importTon == null ? null : Math.round(ss.importTon),
     azotKgHa: engine ? (engine.legume ? 20 : Math.round(engine.typicalYield * engine.nPerTon)) : null,
@@ -40,8 +40,8 @@ type Facts = ReturnType<typeof planFacts>;
 
 export function rulePlan(f: Facts): GrowPlan {
   const seed = f.yontem === "fidan" ? "Sertifikalı, virüssüz fidan alın (İl Tarım Müdürlüğü onaylı fidanlık)." : f.yontem === "fide" ? "Sağlıklı, kök yapısı güçlü fide kullanın." : f.yontem === "yumru/soğan" ? "Hastalıksız tohumluk yumru/arpacık kullanın." : "Sertifikalı tohum kullanın; bölgeye uygun çeşit seçin.";
-  const water = f.su.sulamaM3Ha > 0
-    ? [`Sezonda yaklaşık ${fmt(f.su.sulamaM3Ha)} m³/ha su verin (damla sulama).`, "Sabah erken veya akşam sulayın."]
+  const water = f.su.sulamaM3Da > 0
+    ? [`Sezonda yaklaşık ${fmt(f.su.sulamaM3Da)} m³/dekar su verin (damla sulama).`, "Sabah erken veya akşam sulayın."]
     : ["Yağış yeterli; kurak haftalarda destek sulaması yapın.", "Su birikmesine karşı drenaj açın."];
   const steps: PlanStep[] = [
     { asama: "Toprak hazırlığı", zaman: `${f.ekimDikim} öncesi`, yapilacaklar: ["Toprak analizi yaptırın (pH, organik madde, azot).", "Toprağı sürün, yabani otları temizleyin.", "Yanmış çiftlik gübresi karıştırın."], ipucu: "Analiz sonucuna göre gübre vermek maliyeti düşürür." },

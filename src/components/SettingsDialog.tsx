@@ -76,7 +76,7 @@ export default function SettingsDialog({ open, value, onClose, aiStatus, onAiSta
 
       <fieldset>
         <legend>Otonomi seviyesi</legend>
-        {([[1, "Öneri", "Sistem önerir, hiçbir şey uygulanmaz"], [2, "Onaylı otonom", "Her karar çiftçi onayıyla uygulanır"], [3, "Tam otonom", "Güveni %60 ve üzeri kararlar otomatik uygulanır"]] as const).map(([v, t, d]) => (
+        {([[1, "Öneri", "Sistem yalnızca önerir"], [2, "Onaylı otonom", "Her karar çiftçi onaylayınca plana eklenir"], [3, "Tam otonom", "Güveni %60 ve üzeri kararlar otomatik plana eklenir (ekipmana komut gönderilmez)"]] as const).map(([v, t, d]) => (
           <label key={v} className="radio"><input type="radio" name="aut" checked={s.autonomy === v} onChange={() => setS({ ...s, autonomy: v })} /> <b>{t}</b> <span className="small muted">{d}</span></label>
         ))}
       </fieldset>

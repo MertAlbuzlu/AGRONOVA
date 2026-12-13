@@ -507,3 +507,15 @@ label.inline select { width: auto; }
 @media (min-width: 1700px) { .main.ai-open .top4-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .t4 { min-width: 0; overflow: hidden; }
 @media (max-width: 2100px) { .brand p { display: none; } }
+/* AI transparency: model, latency and data sent, under each AI answer */
+.call-badge { border-radius: 10px; padding: 1px 8px; background: var(--ai-bg); color: var(--ai); font-weight: 600; }
+.bubble.typing .elapsed { margin-left: 8px; font-style: normal; color: var(--muted); }
+/* KPI notes wrap to two lines instead of being cut */
+.kpi-n { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Projector widths (≤1400 px): one-line top bar even with a product selected */
+@media (max-width: 1400px) {
+  .brand h1 { display: none; } .top-right .lbl2 { display: none; }
+  .topbar { gap: 8px; padding: 10px 12px; } .layers { gap: 4px; } .top-right { gap: 5px; }
+  .layers button, .picker > button { padding: 5px 8px; font-size: 12.5px; } .picker > button { max-width: 150px; }
+  .ilsec select { width: 140px; }
+}

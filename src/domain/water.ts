@@ -39,7 +39,7 @@ export function computeWaterBalance({ annualPrecip, waterNeed, plantingMonths, m
   const irrigationM3PerHa = Math.round((deficit * 10) / DRIP_EFFICIENCY);
   const tips: string[] = [];
   if (status === "SU_ACIGI") {
-    tips.push(`Sezonda yaklaşık ${irrigationM3PerHa.toLocaleString("tr-TR")} m³/ha damla sulama gerekir (salma sulamada bunun yaklaşık iki katı).`);
+    tips.push(`Sezonda yaklaşık ${Math.round(irrigationM3PerHa / 10).toLocaleString("tr-TR")} m³/dekar damla sulama gerekir (salma sulamada bunun yaklaşık iki katı).`);
     tips.push("Sulamayı sabah erken veya akşam yapın, buharlaşma kaybını azaltın.");
     tips.push("Malçlama ve organik madde ile topraktaki nemi koruyun.");
     if (deficit > waterNeed * 0.6) tips.push("Açık çok büyük: sulama altyapısı yoksa kuraklığa dayanıklı ürün/çeşit tercih edin.");

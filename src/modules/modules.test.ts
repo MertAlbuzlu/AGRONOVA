@@ -84,13 +84,17 @@ describe("waterDroughtService", () => {
     expect(alt.triggered).toBe(false);
     expect(alt.alternatives).toEqual([]);
   });
-  it("KPIs: water saving, resilience and drip-vs-flood irrigation saving", () => {
+  it("KPIs: crop-swap saving, resilience and irrigation-method saving (m³/da)", () => {
     const alt = lowerWaterAlternatives(profileOf("Van"), "sekerpancari", vanDrought);
     const k = sustainabilityKpis(alt, 70);
     expect(k.waterSaving.display).toBe("%38");
     expect(k.resilience.display).toBe("70/100");
     const d = alt.selected!.deficitMm;
-    expect(k.irrigation.value).toBe(Math.round((d * 10) / 0.5) - Math.round((d * 10) / 0.9));
+    const drip = Math.round(d / 0.9), flood = Math.round(d / 0.5);
+    expect(k.irrigation.value).toBe(flood - drip);
+    expect(k.irrigation.display).toBe(`${(flood - drip).toLocaleString("tr-TR")} m³/da`);
+    expect(k.irrigation.note).toBe(`Damla sulama, salmaya göre %${Math.round((1 - drip / flood) * 100)}`);
+    expect(k.waterSaving.label).toBe("Ürün değişimiyle tasarruf");
     expect(sustainabilityKpis(lowerWaterAlternatives(null, null, null), null).waterSaving.display).toBe("—");
   });
 });

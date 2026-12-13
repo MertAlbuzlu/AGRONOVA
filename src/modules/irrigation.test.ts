@@ -7,7 +7,7 @@ import type { Province } from "../services/live";
 import { buildProvinceProfile } from "../domain/profile";
 
 const groq = vi.hoisted(() => ({ reply: null as null | (() => Promise<string>), calls: [] as unknown[][] }));
-vi.mock("../ai/bridge", () => ({ generate: (...a: unknown[]) => { groq.calls.push(a); return groq.reply!(); } }));
+vi.mock("../ai/bridge", () => ({ generate: (...a: unknown[]) => { groq.calls.push(a); return groq.reply!(); }, lastCallInfo: () => ({ model: "openai/gpt-oss-120b", ms: 1800, promptTokens: 3200, completionTokens: 300, cached: false }) }));
 
 import { analyzeIrrigation, differenceFrom, irrigationContext } from "./irrigationAnalysisService";
 import { analyzeDrought, nationalOverview } from "./waterDroughtService";
@@ -125,5 +125,34 @@ describe("Türkiye-wide overview", () => {
     expect(o.driest).toHaveLength(5);
     expect(o.driest[0].aridity).toBeLessThanOrEqual(o.driest[4].aridity);
     expect(o.hotRise[0].hotDaysChange).toBeGreaterThanOrEqual(o.hotRise[4].hotDaysChange);
+  });
+});
+
+describe("one savings story", () => {
+  it("the KPI strip shows the irrigation card's own numbers (same method, same m³/da)", () => {
+    const d = deriveDashboard({ agri, province: prov("Konya"), productKey: "sekerpancari", compareKeys: [], scenario: { dT: 0, dP: 0 }, days: null, hours: null, operation: "ilaclama", weather: null, today: new Date(2026, 11, 13) });
+    const rec = d.irrigation!.methods.find((m) => m.method === d.irrigation!.recommended)!, salma = d.irrigation!.methods.find((m) => m.method === "salma")!;
+    expect(d.kpis!.irrigation.value).toBe(salma.waterM3Da - rec.waterM3Da);
+    expect(d.kpis!.irrigation.display).toMatch(/m³\/da$/);
+    expect(d.kpis!.irrigation.note).toContain(`%${rec.savingPct}`);
+  });
+  it("an AI answer carries its call info (model, latency, tokens) for the transparency badge", async () => {
+    groq.reply = async () => "Cevap\nGÜVEN: orta";
+    const d = deriveDashboard({ agri, province: prov("Van"), productKey: "bugday", compareKeys: [], scenario: { dT: 0, dP: 0 }, days: null, hours: null, operation: "ilaclama", weather: null, today: new Date(2026, 11, 13) });
+    const r = await askAdvisor("key", d.advisor, [{ role: "user", content: "Sulama?" }]);
+    expect(r.call).toMatchObject({ model: "openai/gpt-oss-120b", promptTokens: 3200 });
+    expect(r.contextFields).toBeGreaterThan(3);
+  });
+});
+
+describe("context size", () => {
+  it("the irrigation table is sent only for irrigation questions", async () => {
+    groq.reply = async () => "ok\nGÜVEN: orta";
+    const d = deriveDashboard({ agri, province: prov("Konya"), productKey: "sekerpancari", compareKeys: [], scenario: { dT: 0, dP: 0 }, days: null, hours: null, operation: "ilaclama", weather: null, today: new Date(2026, 11, 13) });
+    await askAdvisor("key", d.advisor, [{ role: "user", content: "Bu hafta don riski var mı?" }]);
+    await askAdvisor("key", d.advisor, [{ role: "user", content: "Damla mı salma mı?" }]);
+    const sys = groq.calls.map((c) => (c[1] as { system: string }).system);
+    expect(sys[0]).not.toContain("suTuketimi_m3_da");
+    expect(sys[1]).toContain("suTuketimi_m3_da");
   });
 });

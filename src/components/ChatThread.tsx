@@ -1,11 +1,13 @@
 // Messenger-style thread: your messages on the right, AI replies on the left as bubbles in the flow,
 // newest at the bottom with auto-scroll, input pinned below. Enter sends, Shift+Enter adds a line.
 import { useEffect, useRef, useState } from "react";
+import type { CallInfo } from "../ai/bridge";
+import { CallBadge } from "./CallBadge";
 import RichText from "./RichText";
 import type { Evidence } from "../modules/aiAdvisorService";
 
 /** Where an answer came from and what it was grounded on (shown under AI bubbles). */
-export interface AnswerMeta { source: "ai" | "kural"; confidence: "yüksek" | "orta" | "düşük"; evidence: Evidence; notice: string | null }
+export interface AnswerMeta { source: "ai" | "kural"; confidence: "yüksek" | "orta" | "düşük"; evidence: Evidence; notice: string | null; call?: CallInfo | null; contextFields?: number }
 export interface ThreadMessage { role: "user" | "assistant"; content: string; time?: string; error?: boolean; meta?: AnswerMeta }
 
 interface Props {
@@ -58,7 +60,7 @@ export default function ChatThread({ messages, busy, onSend, placeholder = "Mesa
           {busy && (
             <div className="bubble-row ai">
               <span className="avatar" aria-hidden>🤖</span>
-              <div className="bubble ai typing" aria-label="Yazıyor"><span /><span /><span /></div>
+              <div className="bubble ai typing" aria-label="Yazıyor"><span /><span /><span /><Elapsed /></div>
             </div>
           )}
         </div>
@@ -85,6 +87,7 @@ function AnswerFooter({ meta }: { meta: AnswerMeta }) {
     <div className="answer-meta">
       <span className={`src-badge ${meta.source}`}>{meta.source === "ai" ? "🤖 Yapay zekâ (Groq)" : "📐 Kural tabanlı"}</span>
       <span className={`conf ${meta.confidence}`}>Güven: {meta.confidence}</span>
+      {meta.call && <CallBadge call={meta.call} fields={meta.contextFields} />}
       {meta.notice && <p className="small notice">{meta.notice}</p>}
       <details>
         <summary>Kullanılan Veriler ve Analiz Gerekçesi</summary>
@@ -94,4 +97,11 @@ function AnswerFooter({ meta }: { meta: AnswerMeta }) {
       </details>
     </div>
   );
+}
+
+/** Seconds since the question was sent, so a slow answer reads as work, not a freeze. */
+function Elapsed() {
+  const [s, setS] = useState(0);
+  useEffect(() => { const t = setInterval(() => setS((x) => x + 1), 1000); return () => clearInterval(t); }, []);
+  return s >= 2 ? <em className="elapsed small">Groq düşünüyor… {s} sn</em> : null;
 }

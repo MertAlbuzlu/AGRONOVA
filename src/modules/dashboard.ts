@@ -52,7 +52,9 @@ export function deriveDashboard(i: DashboardInput): Dashboard {
   const comparison = sr && f.cropComparison ? compareCrops(sr.profile, i.compareKeys, sr.climate, drought, today) : null;
   const alternatives = sr && f.waterDrought ? lowerWaterAlternatives(sr.profile, i.productKey, drought) : null;
   const resilience = sr && i.productKey && sr.scores[i.productKey] ? sr.scores[i.productKey].dims.resilience.score : null;
-  const kpis = alternatives && f.kpiStrip ? sustainabilityKpis(alternatives, resilience) : null;
+  // Same irrigation analysis as the card, on the KPI strip's (scenario-aware) profile, so the two never disagree.
+  const kpiIrr = sr && f.waterDrought && p && i.productKey ? analyzeIrrigation({ province: p.name, crop: sr.profile.productSuitabilityMap[i.productKey] ?? null, drought: sr.drought, soil: i.soil ?? null }) : null;
+  const kpis = alternatives && f.kpiStrip ? sustainabilityKpis(alternatives, resilience, kpiIrr) : null;
   // Weather risks are about the real forecast, so they use the base (today's) profile, not the scenario.
   const baseCrop = sr && i.productKey ? sr.baseProfile.productSuitabilityMap[i.productKey] ?? null : null;
   const risks = sr && f.agriRisk ? cropRisks(baseCrop, i.days, today) : null;

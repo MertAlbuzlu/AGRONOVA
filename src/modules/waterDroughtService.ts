@@ -5,6 +5,7 @@ import { RULES } from "../config/agriRules";
 import type { ClimateSummary } from "../engine/engine";
 import type { ProvinceProfile } from "../domain/profile";
 import { ablative, dative } from "./tr";
+import type { IrrigationAnalysis } from "./irrigationAnalysisService";
 
 export type DroughtRiskLevel = "DUSUK" | "ORTA" | "YUKSEK" | "KRITIK";
 export const DROUGHT_LABEL: Record<DroughtRiskLevel, string> = { DUSUK: "Düşük", ORTA: "Orta", YUKSEK: "Yüksek", KRITIK: "Kritik" };
@@ -79,23 +80,29 @@ export function lowerWaterAlternatives(profile: ProvinceProfile | null, cropKey:
 export interface Kpi { value: number | null; display: string; label: string; note: string; estimated: boolean }
 export interface SustainabilityKpis { waterSaving: Kpi; resilience: Kpi; irrigation: Kpi }
 
-/** Three headline numbers for the KPI strip. `resilience` is the comparison service's climate-resilience score of the selected crop. */
-export function sustainabilityKpis(alt: AlternativesResult, resilience: number | null): SustainabilityKpis {
+/** Three headline numbers for the KPI strip. `resilience` is the comparison service's climate-resilience score of the selected crop.
+ *  The irrigation KPI shows the irrigation card's own result (recommended method vs salma, m³/da), so both always agree. */
+export function sustainabilityKpis(alt: AlternativesResult, resilience: number | null, irr: IrrigationAnalysis | null = null): SustainabilityKpis {
   const best = alt.alternatives[0];
   const k = RULES.kpi;
   const deficit = alt.selected?.deficitMm ?? null;
-  const flood = deficit == null ? null : Math.round((deficit * 10) / k.floodEfficiency);
-  const drip = deficit == null ? null : Math.round((deficit * 10) / k.dripEfficiency);
+  // m³/da (1 mm over 1 dekar = 1 m³), the unit used everywhere in the app
+  const flood = deficit == null ? null : Math.round(deficit / k.floodEfficiency);
+  const drip = deficit == null ? null : Math.round(deficit / k.dripEfficiency);
+  const rec = irr?.recommended ? irr.methods.find((m) => m.method === irr.recommended)! : null;
+  const ref = irr?.methods.find((m) => m.method === "salma");
   return {
     waterSaving: best
-      ? { value: best.savingPct, display: `%${best.savingPct}`, label: "Tahmini su tasarrufu", note: `${alt.selected!.name} yerine ${best.name}`, estimated: true }
-      : { value: alt.selected ? 0 : null, display: alt.selected ? "%0" : "—", label: "Tahmini su tasarrufu", note: alt.selected ? (alt.triggered ? "Daha az su isteyen uygun ürün yok" : "Su baskısı yok, değişiklik gerekmez") : "Ürün seçin", estimated: true },
+      ? { value: best.savingPct, display: `%${best.savingPct}`, label: "Ürün değişimiyle tasarruf", note: `${alt.selected!.name} yerine ${best.name}`, estimated: true }
+      : { value: alt.selected ? 0 : null, display: alt.selected ? "%0" : "—", label: "Ürün değişimiyle tasarruf", note: alt.selected ? (alt.triggered ? "Daha az su isteyen uygun ürün yok" : "Su baskısı yok, değişiklik gerekmez") : "Ürün seçin", estimated: true },
     resilience: { value: resilience, display: resilience == null ? "—" : `${resilience}/100`, label: "İklim dayanıklılık skoru", note: alt.selected ? alt.selected.name : "Ürün seçin", estimated: true },
     irrigation: deficit == null
-      ? { value: null, display: "—", label: "Sulama optimizasyonu", note: "Ürün seçin", estimated: true }
-      : deficit === 0
-        ? { value: 0, display: "Gerekmez", label: "Sulama optimizasyonu", note: "Yağış sezon ihtiyacını karşılıyor", estimated: true }
-        : { value: flood! - drip!, display: `${(flood! - drip!).toLocaleString("tr-TR")} m³/ha`, label: "Sulama optimizasyonu", note: `Damla sulamayla salmaya göre tasarruf (${drip!.toLocaleString("tr-TR")} yerine ${flood!.toLocaleString("tr-TR")})`, estimated: true },
+      ? { value: null, display: "—", label: "Sulama yöntemiyle tasarruf", note: "Ürün seçin", estimated: true }
+      : deficit === 0 || irr?.netIrrigationMm === 0
+        ? { value: 0, display: "Gerekmez", label: "Sulama yöntemiyle tasarruf", note: "Yağış sezon ihtiyacını karşılıyor", estimated: true }
+        : rec && ref
+          ? { value: ref.waterM3Da - rec.waterM3Da, display: `${(ref.waterM3Da - rec.waterM3Da).toLocaleString("tr-TR")} m³/da`, label: "Sulama yöntemiyle tasarruf", note: `${rec.label}, salmaya göre %${rec.savingPct}`, estimated: true }
+          : { value: flood! - drip!, display: `${(flood! - drip!).toLocaleString("tr-TR")} m³/da`, label: "Sulama yöntemiyle tasarruf", note: `Damla sulama, salmaya göre %${Math.round((1 - drip! / flood!) * 100)}`, estimated: true },
   };
 }
 

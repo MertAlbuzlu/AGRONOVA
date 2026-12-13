@@ -1,7 +1,7 @@
 // Context-grounded Groq advisor: the structured context sent with every question, the evidence shown under each
 // answer, a rule-based answer when Groq is unavailable, and the explainable steps of the autonomous loop.
 import { CHAT_SYSTEM, type ChatMessage } from "../ai/assistant";
-import { generate } from "../ai/bridge";
+import { generate, lastCallInfo, type CallInfo } from "../ai/bridge";
 import type { Current } from "../services/live";
 import type { ComparisonResult } from "./cropComparisonService";
 import { DROUGHT_LABEL, type AlternativesResult, type DroughtAnalysis } from "./waterDroughtService";
@@ -81,7 +81,7 @@ export function buildAdvisorContext(i: AdvisorInput): AdvisorContext {
 
 export type Confidence = "yüksek" | "orta" | "düşük";
 export interface Evidence { sources: string[]; weather: string[]; crops: string[]; risks: string[]; scenario: string | null; missing: string[] }
-export interface AdvisorReply { text: string; source: "ai" | "kural"; confidence: Confidence; evidence: Evidence; notice: string | null }
+export interface AdvisorReply { text: string; source: "ai" | "kural"; confidence: Confidence; evidence: Evidence; notice: string | null; call?: CallInfo | null; contextFields?: number }
 
 /** The model ends its answer with "GÜVEN: yüksek|orta|düşük"; split it off. */
 export function parseAdvisorReply(raw: string): { answer: string; confidence: Confidence | null } {
@@ -181,15 +181,17 @@ Ek kurallar (AGRI BRAIN analiz modülleri):
 
 /** Asks Groq with the structured context; on any failure answers from rules and says why. Never throws. */
 /** `context` may carry extra screen data (e.g. provinces named in the question); all of it is sent to the model. */
-export async function askAdvisor(apiKey: string, context: AdvisorContext, history: ChatMessage[]): Promise<AdvisorReply> {
-  const evidence = evidenceFrom(context);
+export async function askAdvisor(apiKey: string, fullContext: AdvisorContext, history: ChatMessage[]): Promise<AdvisorReply> {
   const question = [...history].reverse().find((m) => m.role === "user")?.content ?? "";
+  // The irrigation table is the largest block (~1K tokens); send it only for irrigation questions (Groq free tier: 8K tokens/min).
+  const context = has(question, /sulama|sula|damla|yağmurlama|salma|su tasarruf|su tüket/) ? fullContext : { ...fullContext, irrigationAnalysis: null };
+  const evidence = evidenceFrom(context);
   const fallback = (notice: string): AdvisorReply => ({ text: ruleBasedAnswer(question, context), source: "kural", confidence: dataConfidence(context), evidence, notice });
   if (!apiKey) return fallback("Yapay zekâ bağlı değil; cevap uygulamanın kurallarıyla hazırlandı.");
   try {
     const raw = await generate(apiKey, { system: `${CHAT_SYSTEM}${ADVISOR_RULES}\n\nUygulama verileri:\n${JSON.stringify(context)}`, messages: history.slice(-12), maxTokens: 1200 });
     const { answer, confidence } = parseAdvisorReply(raw);
-    return { text: answer, source: "ai", confidence: confidence ?? dataConfidence(context), evidence, notice: null };
+    return { text: answer, source: "ai", confidence: confidence ?? dataConfidence(context), evidence, notice: null, call: lastCallInfo(), contextFields: Object.values(context).filter((v) => v != null && !(Array.isArray(v) && !v.length)).length };
   } catch (e) {
     return fallback(`Groq yanıt vermedi (${(e as Error).message}) — kural tabanlı cevap gösteriliyor.`);
   }

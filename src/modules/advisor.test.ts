@@ -6,7 +6,7 @@ import type { Province } from "../services/live";
 
 // Plain stub (not vi.fn): Vitest reports errors thrown by spied functions even when the caller catches them.
 const groq = vi.hoisted(() => ({ reply: null as null | (() => Promise<string>), calls: [] as unknown[][] }));
-vi.mock("../ai/bridge", () => ({ generate: (...a: unknown[]) => { groq.calls.push(a); return groq.reply!(); } }));
+vi.mock("../ai/bridge", () => ({ generate: (...a: unknown[]) => { groq.calls.push(a); return groq.reply!(); }, lastCallInfo: () => ({ model: "openai/gpt-oss-120b", ms: 1800, promptTokens: 3200, completionTokens: 300, cached: false }) }));
 
 import { askAdvisor, buildDecisionTrace, evidenceFrom, parseAdvisorReply, ruleBasedAnswer } from "./aiAdvisorService";
 import { deriveDashboard, type DashboardInput } from "./dashboard";

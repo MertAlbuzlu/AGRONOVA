@@ -15,7 +15,7 @@ const base = () => {
 const PREFERRED = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]; // keep in sync with src/ai/groq.ts
 const ALLOWED_BODY = ["model", "messages", "max_completion_tokens", "temperature", "response_format", "include_reasoning", "reasoning_effort", "reasoning_format"];
 const NOT_CHAT = /whisper|tts|orpheus|playai|guard|distil/i;
-const TIMEOUT_MS = 60000;
+const TIMEOUT_MS = 25000; // a live demo should not hang for a minute; the page falls back to rules
 const CACHE_MS = 15 * 60 * 1000;
 
 const keyFile = () => path.join(app.getPath("userData"), "groq-key.bin");

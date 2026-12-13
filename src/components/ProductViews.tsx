@@ -106,7 +106,7 @@ export function ProductSidebar({ profile, selected, onSelect, onPlan, onAiPlan, 
             <li><span>🌱 Ne zaman {typeText(p.calendar)}?</span><b>{periodLabel(p.calendar.plantingPeriod)}</b></li>
             <li><span>🧺 Ne zaman hasat edilir?</span><b>{periodLabel(p.calendar.harvestPeriod)}</b></li>
             <li><span>⭐ Neden önemli?</span><span className="fact-text">{whyImportant(agri, p)}</span></li>
-            <li><span>💧 Su</span><span className="fact-text">{p.waterBalance.status === "SU_ACIGI" ? `Sulama gerekir (≈ ${fmt(p.waterBalance.irrigationM3PerHa)} m³/ha)` : p.waterBalance.status === "SU_FAZLASI" ? "Yağış yeterli, drenaja dikkat" : "Yağış büyük ölçüde yeterli"}</span></li>
+            <li><span>💧 Su</span><span className="fact-text">{p.waterBalance.status === "SU_ACIGI" ? `Sulama gerekir (≈ ${fmt(Math.round(p.waterBalance.irrigationM3PerHa / 10))} m³/da)` : p.waterBalance.status === "SU_FAZLASI" ? "Yağış yeterli, drenaja dikkat" : "Yağış büyük ölçüde yeterli"}</span></li>
           </ul>
           {p.calendar.plantingMonths.length > 0 && <CalendarTimeline s={p.calendar} />}
           <div className="pd-actions">

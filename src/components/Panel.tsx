@@ -26,13 +26,13 @@ export interface ModuleProps {
   operation: OperationType; onOperation: (o: OperationType) => void;
 }
 
-const STEPS = ["Algıla", "Hesapla", "Karar ver", "Denetle", "Uygula"] as const;
+const STEPS = ["Algıla", "Hesapla", "Karar ver", "Denetle", "Plana ekle"] as const;
 const STEP_INFO = [
   "Canlı hava, 16 günlük tahmin, toprak nemi ve toprak yapısı çekiliyor",
   "FAO-56 su dengesi, FAO-33 verim ve azot dengesi hesaplanıyor",
   "Yapay zekâ ajanı verileri birlikte yorumlayıp karar veriyor",
   "Güvenlik kuralları: fiziksel ve yasal sınırlar kontrol ediliyor",
-  "Otonomi seviyesine göre kararlar uygulanıyor",
+  "Otonomi seviyesine göre kararlar çiftçinin planına ekleniyor (tarla ekipmanına komut gönderilmez)",
 ];
 type Status = "bekliyor" | "uygulandı" | "reddedildi";
 interface LogEntry { time: string; text: string }
@@ -44,6 +44,11 @@ export default function Panel({ province, current, settings, agri, profile, prod
   const rankedNow = useMemo(() => rankCrops(province.climate.now), [province]);
   const rankedFut = useMemo(() => rankCrops(province.climate.y2050), [province]);
   const [cropId, setCropId] = useState(rankedNow[0].crop.id);
+  // The loop follows the crop picked on the map/panel (when the FAO model covers it), so the screen tells one story.
+  const productEngine = product && profile ? profile.productSuitabilityMap[product]?.crop.engineId ?? null : null;
+  const productName = product && profile ? profile.productSuitabilityMap[product]?.crop.name ?? null : null;
+  const [followed, setFollowed] = useState<string | null>(null);
+  if (productEngine && followed !== productEngine) { setFollowed(productEngine); setCropId(productEngine); }
   const [method, setMethod] = useState<Method>("damla");
   const [step, setStep] = useState(-1);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +58,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
   const [chat, setChat] = useState<ThreadMessage[]>([]);
   const [asking, setAsking] = useState(false);
 
-  useEffect(() => { setCropId(rankedNow[0].crop.id); setResult(null); setStep(-1); setChat([]); setLog([]); }, [province.id]);
+  useEffect(() => { setCropId(productEngine ?? rankedNow[0].crop.id); setResult(null); setStep(-1); setChat([]); setLog([]); }, [province.id]);
 
   const addLog = (text: string) => setLog((l) => [{ time: new Date().toLocaleTimeString("tr-TR"), text }, ...l]);
 
@@ -98,7 +103,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
       const s: Status[] = g.kararlar.map((d) => (settings.autonomy === 3 && d.guven >= 0.6 ? "uygulandı" : "bekliyor"));
       setStatus(s);
       setResult({ ctx, plan, out: g, fetchedAt: fc.fetchedAt, cached: fc.cached });
-      g.kararlar.forEach((d, i) => s[i] === "uygulandı" && addLog(`Otomatik uygulandı: ${d.baslik} (güven %${Math.round(d.guven * 100)})`));
+      g.kararlar.forEach((d, i) => s[i] === "uygulandı" && addLog(`Otomatik plana eklendi: ${d.baslik} (güven %${Math.round(d.guven * 100)})`));
       g.duzeltmeler.forEach((x) => addLog(`Güvenlik düzeltmesi: ${x}`));
       setStep(5);
     } catch (e) {
@@ -108,7 +113,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
 
   function decide(i: number, s: Status) {
     setStatus((arr) => arr.map((x, k) => (k === i ? s : x)));
-    addLog(`${s === "uygulandı" ? "Onaylandı" : "Reddedildi"}: ${result!.out.kararlar[i].baslik}`);
+    addLog(`${s === "uygulandı" ? "Onaylandı, plana eklendi" : "Reddedildi"}: ${result!.out.kararlar[i].baslik}`);
   }
 
   async function ask(text: string) {
@@ -185,6 +190,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
             </select>
           </label>
         </div>
+        {productName && !productEngine && <p className="small muted">ℹ️ {productName} için 16 günlük FAO sulama/verim modeli yok; listeden modeli olan bir ürün seçin.</p>}
         <p className="muted small">Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{settings.apiKey ? "Yapay zekâ (Groq)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
         <button className="primary" onClick={run} disabled={running}>{running ? "Döngü çalışıyor…" : "Otonom döngüyü çalıştır"}</button>
 
@@ -213,7 +219,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
         <>
           <section className="card">
             <div className="kpis">
-              <div className="kpi"><span>Su tasarrufu (16 gün)</span><b>{result.plan.savedM3PerHa.toLocaleString("tr-TR")} m³/ha</b><small>klasik salma sulamaya göre</small></div>
+              <div className="kpi"><span>Su tasarrufu (16 gün)</span><b>{Math.round(result.plan.savedM3PerHa / 10).toLocaleString("tr-TR")} m³/da</b><small>klasik salma sulamaya göre</small></div>
               <div className="kpi"><span>Planlanan sulama</span><b>{result.plan.totalGross} mm</b><small>net {result.plan.totalNet} mm · {method}</small></div>
               <div className="kpi"><span>Verim tahmini</span><b>{result.ctx.verim.withPlan} {result.ctx.verim.unit}</b><small>sulamasız: {result.ctx.verim.rainfed}</small></div>
               <div className="kpi"><span>Azot önerisi</span><b>{result.ctx.gubre.recommendKgHa} kg/ha</b><small>ihtiyaç {result.ctx.gubre.needKgHa} − toprak {result.ctx.gubre.soilSupplyKgHa}</small></div>
@@ -225,6 +231,13 @@ export default function Panel({ province, current, settings, agri, profile, prod
           <section className="card">
             <h3>Kararlar <span className={`badge ${result.out.mode}`}>{result.out.mode === "ai" ? "Yapay zekâ" : "Kural tabanlı"}</span></h3>
             <p>{result.out.ozet}</p>
+            {/* The guard always reports, so its role is visible even when nothing needed correcting. */}
+            <div className="guard">
+              <b>🛡️ Güvenlik denetimi</b>
+              {result.out.duzeltmeler.length > 0
+                ? <ul>{result.out.duzeltmeler.map((x, i) => <li key={i} className="small">{x}</li>)}</ul>
+                : <p className="small">{result.out.kararlar.length} karar tahmin tarihleri, FAO-56 sulama sınırı, azot dengesi ve sezon kuralına göre kontrol edildi; düzeltme gerekmedi.</p>}
+            </div>
             {result.out.uyarilar.length > 0 && <ul className="warnings">{result.out.uyarilar.map((u, i) => <li key={i}>⚠️ {u}</li>)}</ul>}
             <div className="decisions">
               {result.out.kararlar.map((d, i) => (
@@ -240,14 +253,11 @@ export default function Panel({ province, current, settings, agri, profile, prod
                   {status[i] === "bekliyor" && settings.autonomy >= 2 ? (
                     <div className="d-actions"><button onClick={() => decide(i, "uygulandı")}>Onayla</button><button className="ghost" onClick={() => decide(i, "reddedildi")}>Reddet</button></div>
                   ) : (
-                    <p className="small d-status">{status[i] === "uygulandı" ? "✓ Uygulandı" : status[i] === "reddedildi" ? "✕ Reddedildi" : "Öneri"}</p>
+                    <p className="small d-status">{status[i] === "uygulandı" ? "✓ Plana eklendi" : status[i] === "reddedildi" ? "✕ Reddedildi" : "Öneri"}</p>
                   )}
                 </article>
               ))}
             </div>
-            {result.out.duzeltmeler.length > 0 && (
-              <div className="guard"><b>🛡️ Güvenlik denetimi</b><ul>{result.out.duzeltmeler.map((x, i) => <li key={i} className="small">{x}</li>)}</ul></div>
-            )}
           </section>
 
           <section className="card">

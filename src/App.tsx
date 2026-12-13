@@ -30,7 +30,7 @@ export default function App() {
   const [provinces, setProvinces] = useState<Province[] | null>(null);
   const [weather, setWeather] = useState<Live<Current[]> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [layer, setLayer] = useState<LayerId>("temp");
+  const [layer, setLayer] = useState<LayerId>("water"); // opens on the water balance: the problem the app solves, at a glance
   const [productSel, setProductSel] = useState<ProductSelection | null>(null);
   const [settings, setSettings] = useState(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -92,7 +92,7 @@ export default function App() {
   const sortedNames = useMemo(() => (provinces ?? []).map((p) => p.name).sort((a, b) => a.localeCompare(b, "tr")), [provinces]);
 
   // Picking a single crop on the map also selects it in the panels.
-  const lastWeather = useRef<LayerId>("temp"); // map to go back to when the product map is closed
+  const lastWeather = useRef<LayerId>("water"); // map to go back to when the product map is closed
   const pickProduct = (s: ProductSelection) => {
     if (layer !== "urun") lastWeather.current = layer;
     setProductSel(s);
@@ -182,7 +182,7 @@ export default function App() {
           {selected == null && <button className={"ghost" + (panelTab === "su" ? " active-demo" : "")} aria-pressed={panelTab === "su"}
             onClick={() => { const on = panelTab !== "su"; setPanelTab(on ? "su" : "urunler"); if (on) setLayer("water"); }}>{PANEL_TABS[1][1]}</button>}
           <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? `Groq bağlı · ${aiStatus?.model ?? ""}` : "Groq bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
-          {weather && <span className={`live ${weather.cached ? "cached" : ""}`} title="Open-Meteo">{weather.cached ? "Önbellek" : "Canlı"} · {new Date(weather.fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
+          {weather && <span className={`live ${weather.cached ? "cached" : ""}`} title="Open-Meteo"><span className="lbl2">{weather.cached ? "Önbellek" : "Canlı"} · </span> {new Date(weather.fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
           {FEATURES.demoMode && <button className={"ghost" + (demo != null ? " active-demo" : "")} onClick={() => (demo == null ? demoStep(0) : setDemo(null))} aria-pressed={demo != null} title="Jüri demo rehberi" aria-label="Demo">🎬<span className="lbl"> Demo</span></button>}
           {FEATURES.darkMode && <button className="ghost" onClick={() => setDark(!dark)} aria-pressed={dark} title="Koyu / sunum modu" aria-label="Sunum modu">{dark ? "☀️" : "🌙"}<span className="lbl"> Sunum</span></button>}
           <button className="ghost" onClick={() => setSettingsOpen(true)} aria-label="Ayarlar">⚙️</button>

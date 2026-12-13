@@ -32,13 +32,21 @@ export function failureText(r: { status: number; message: string; retryAfter?: n
 
 let model: string | null = null; // the model the main process uses; needed for model-specific options
 
+/** What the last successful Groq call cost and how long it took (shown under answers, so the AI's work is visible). */
+export interface CallInfo { model: string | null; ms: number; promptTokens: number | null; completionTokens: number | null; cached: boolean }
+let lastCall: CallInfo | null = null;
+export const lastCallInfo = () => lastCall;
+
 export async function generate(apiKey: string, req: GenRequest): Promise<string> {
   const d = desktopAI();
+  const started = performance.now();
   const result: GenResult = d ? await (async () => {
     model ??= (await d.test()).model ?? PREFERRED_MODELS[0];
     return d.generate(forModel(buildBody(req), model));
   })() : await browserCall(apiKey, req);
   if (!result.ok) throw new Error(failureText(result));
+  const j = result.json as { model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } } | null;
+  lastCall = { model: j?.model ?? model, ms: Math.round(performance.now() - started), promptTokens: j?.usage?.prompt_tokens ?? null, completionTokens: j?.usage?.completion_tokens ?? null, cached: !!result.cached };
   return readText(result.json as Parameters<typeof readText>[0], !!req.schema);
 }
 
@@ -50,7 +58,7 @@ async function browserCall(apiKey: string, req: GenRequest): Promise<GenResult> 
   try {
     const res = await fetch(`${GROQ_BASE}/chat/completions`, {
       method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(forModel(buildBody(req), PREFERRED_MODELS[0])), signal: AbortSignal.timeout(60000),
+      body: JSON.stringify(forModel(buildBody(req), PREFERRED_MODELS[0])), signal: AbortSignal.timeout(25000),
     });
     const json = await res.json().catch(() => null);
     if (res.ok) return { ok: true, json };
