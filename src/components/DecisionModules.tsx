@@ -15,6 +15,7 @@ const ScenarioTag = ({ s }: { s: Scenario }) => (isBase(s) ? null : <span classN
 export function KpiStrip({ kpis, province, scenario, highlight }: { kpis: SustainabilityKpis; province: string; scenario: Scenario; highlight?: boolean }) {
   const items = [["💧", kpis.waterSaving], ["🛡️", kpis.resilience], ["🚿", kpis.irrigation]] as const;
   return (
+    <>
     <div className={`kpi-strip ${highlight ? "pulse" : ""}`} role="region" aria-label={`${province} sürdürülebilirlik göstergeleri`}>
       {items.map(([icon, k]) => (
         <div key={k.label} className="kpi-card" title={`${k.note}${k.estimated ? " · tahmini değer" : ""}`}>
@@ -23,8 +24,10 @@ export function KpiStrip({ kpis, province, scenario, highlight }: { kpis: Sustai
           <span className="kpi-n">{k.note}</span>
         </div>
       ))}
-      {!isBase(scenario) && <span className="kpi-scen">Senaryo</span>}
     </div>
+    {/* Outside the centred strip: pinned to the map's top-right corner */}
+    {!isBase(scenario) && <span className="kpi-scen" title={`Senaryo hesabı (+${scenario.dT} °C, %${scenario.dP} yağış), gerçek ölçüm değil`}>Senaryo</span>}
+    </>
   );
 }
 
