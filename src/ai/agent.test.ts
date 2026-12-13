@@ -38,3 +38,16 @@ describe("16-day plan", () => {
     expect(guard(out(400, "kg N/ha"), ctx(), "ai").kararlar[0].miktar).toBe(180); // a decision still in hectares
   });
 });
+
+describe("analysis steps follow the loop's crop", () => {
+  it("step 3 names the chosen crop, not the panel's comparison set", async () => {
+    const { buildDecisionTrace } = await import("../modules/aiAdvisorService");
+    const comparison = { crops: [{ name: "Fındık", dims: { water: { detail: "700 mm/sezon" } } }] } as never;
+    const t = buildDecisionTrace({ province: "Giresun", weather: null, drought: null, comparison, alternatives: null, risks: null, mode: "ai", decisions: 4,
+      crop: { name: "Buğday", needMm: 450, effectiveRainMm: 700, method: "Yağmurlama sulama", irrigationMm: 0 } });
+    expect(t[2]).toMatch(/^Buğday için sezonluk su ihtiyacı 450 mm/);
+    expect(t[2]).toMatch(/yağış ihtiyacı karşılıyor/);
+    expect(t.join(" ")).not.toMatch(/Fındık/);
+    expect(buildDecisionTrace({ province: "Giresun › Tirebolu", weather: { temp: 9, humidity: 80 } as never, drought: null, comparison: null, alternatives: null, risks: null, mode: "kural", decisions: 1 })[0]).toMatch(/^Giresun › Tirebolu ilçesinin/);
+  });
+});

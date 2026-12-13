@@ -210,11 +210,19 @@ export async function askAdvisor(apiKey: string, fullContext: AdvisorContext, hi
 }
 
 /** Human-readable steps of the autonomous loop with the values actually used (not the model's hidden reasoning). */
-export function buildDecisionTrace(i: { province: string; weather: Current | null; drought: DroughtAnalysis | null; comparison: ComparisonResult | null; alternatives: AlternativesResult | null; risks: RiskReport | null; mode: "ai" | "kural"; decisions: number }): string[] {
+// `crop`: the crop the autonomous loop ran for. When given, step 3 describes that crop instead of the comparison set,
+// so the trace always matches the crop the user chose in the loop.
+export interface TraceCrop { name: string; needMm: number; effectiveRainMm: number; method: string; irrigationMm: number }
+export function buildDecisionTrace(i: { province: string; weather: Current | null; drought: DroughtAnalysis | null; comparison: ComparisonResult | null; alternatives: AlternativesResult | null; risks: RiskReport | null; mode: "ai" | "kural"; decisions: number; crop?: TraceCrop | null }): string[] {
   const steps: string[] = [];
-  steps.push(i.weather ? `${i.province} ilinin anlık sıcaklık (${i.weather.temp} °C) ve nem (%${i.weather.humidity}) verileri alındı (Open-Meteo).` : `${i.province} için anlık hava verisi alınamadı; iklim ortalamalarıyla devam edildi.`);
+  const place = i.province.includes("›") ? `${i.province} ilçesinin` : `${i.province} ilinin`;
+  steps.push(i.weather ? `${place} anlık sıcaklık (${i.weather.temp} °C) ve nem (%${i.weather.humidity}) verileri alındı (Open-Meteo).` : `${i.province} için anlık hava verisi alınamadı; iklim ortalamalarıyla devam edildi.`);
   steps.push(i.drought ? `Bölgesel yağış (${i.drought.annualPrecip} mm/yıl) ve su dengesi (${i.drought.waterBalance} mm/yıl) analiz edildi: kuraklık riski ${DROUGHT_LABEL[i.drought.droughtRiskLevel].toLocaleLowerCase("tr")}.` : "Su dengesi analizi kapalı veya veri yok.");
-  steps.push(i.comparison && i.comparison.crops.length ? `Seçilen ürünlerin su ihtiyacı karşılaştırıldı: ${i.comparison.crops.map((c) => `${c.name} ${c.dims.water.detail.split(" ·")[0]}`).join(", ")}.` : "Karşılaştırılacak ürün seçilmedi.");
+  const c = i.crop;
+  if (c) {
+    const gap = c.needMm - c.effectiveRainMm;
+    steps.push(`${c.name} için sezonluk su ihtiyacı ${c.needMm} mm (${c.needMm} m³/dekar), etkili yağış ${c.effectiveRainMm} mm: ${gap > 0 ? `${gap} mm açık var` : "yağış ihtiyacı karşılıyor"}. 16 günlük planda ${Math.round(c.irrigationMm)} mm sulama (${c.method}).`);
+  } else steps.push(i.comparison && i.comparison.crops.length ? `Seçilen ürünlerin su ihtiyacı karşılaştırıldı: ${i.comparison.crops.map((c) => `${c.name} ${c.dims.water.detail.split(" ·")[0]}`).join(", ")}.` : "Karşılaştırılacak ürün seçilmedi.");
   steps.push(i.risks ? (i.risks.dataMissing ? "Fenolojik riskler kontrol edilemedi: tahmin verisi yok." : `Fenolojik riskler kontrol edildi (${i.risks.stage === "Sezon dışı" ? "ürün şu an ekili değil" : `${i.risks.stage.toLocaleLowerCase("tr")} evresi`}): ${i.risks.risks.length ? i.risks.risks.map((r) => `${RISK_LABEL[r.type]} (${r.level === "YUKSEK" ? "yüksek" : "orta"})`).join(", ") : "aktif uyarı yok"}.`) : "Risk modülü kapalı.");
   const alt = i.alternatives?.alternatives[0];
   steps.push(alt ? `Sürdürülebilir alternatif belirlendi: ${alt.name} (tahmini %${alt.savingPct} su tasarrufu).` : "Su baskısı olmadığı veya daha az su isteyen uygun ürün bulunmadığı için alternatif önerilmedi.");

@@ -15,7 +15,9 @@ import type { Settings } from "./SettingsDialog";
 import { FEATURES, RULES, type OperationType } from "../config/agriRules";
 import type { Dashboard } from "../modules/dashboard";
 import type { Scenario } from "../modules/climateScenarioService";
-import { buildDecisionTrace } from "../modules/aiAdvisorService";
+import { buildDecisionTrace, type TraceCrop } from "../modules/aiAdvisorService";
+import { cropRisks, type RiskReport } from "../modules/agriRiskService";
+import { lowerWaterAlternatives, type AlternativesResult } from "../modules/waterDroughtService";
 import { ComparisonPanel, RiskCard, ScenarioSimulator, WaterDroughtCard } from "./DecisionModules";
 import { IrrigationCard } from "./IrrigationCard";
 import { HistoryCard } from "./HistoryCard";
@@ -61,10 +63,12 @@ export default function Panel({ province, current, settings, agri, profile, prod
   const loopCatalog = profile ? Object.values(profile.productSuitabilityMap).find((p) => p.crop.engineId === cropId) ?? null : null;
   const loopIrr = useMemo(() => (loopCatalog ? analyzeIrrigation({ province: placeLabel, crop: loopCatalog, drought: m.dashboard.drought, soil: null }) : null), [loopCatalog, placeLabel, m.dashboard.drought]);
   const [chosen, setChosen] = useState<{ crop: string; method: IrrigationMethod } | null>(null);
-  const method: IrrigationMethod = chosen?.crop === cropId ? chosen.method : loopIrr?.recommended ?? "damla";
+  // No recommendation (rain covers the need): fall back to the first method suitable for this crop, never an unsuitable one.
+  const method: IrrigationMethod = chosen?.crop === cropId ? chosen.method : loopIrr?.recommended ?? loopIrr?.methods.find((x) => x.suitable)?.method ?? "damla";
   const [step, setStep] = useState(-1);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ ctx: Context; plan: IrrigationPlan; out: Guarded; fetchedAt: string; cached: boolean } | null>(null);
+  // `trace`: water need, risks and alternatives of the loop's own crop, captured when it ran (not the panel's comparison set).
+  const [result, setResult] = useState<{ ctx: Context; plan: IrrigationPlan; out: Guarded; fetchedAt: string; cached: boolean; trace: { crop: TraceCrop | null; risks: RiskReport | null; alternatives: AlternativesResult | null } } | null>(null);
   const [status, setStatus] = useState<Status[]>([]);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [chat, setChat] = useState<ThreadMessage[]>([]);
@@ -114,7 +118,12 @@ export default function Panel({ province, current, settings, agri, profile, prod
       // Level 3: auto-apply confident decisions; level 2: wait for approval; level 1: advisory only.
       const s: Status[] = g.kararlar.map((d) => (settings.autonomy === 3 && d.guven >= 0.6 ? "uygulandı" : "bekliyor"));
       setStatus(s);
-      setResult({ ctx, plan, out: g, fetchedAt: fc.fetchedAt, cached: fc.cached });
+      const trace = {
+        crop: loopCatalog ? { name: crop.name, needMm: loopCatalog.waterBalance.requirement, effectiveRainMm: loopCatalog.waterBalance.effectiveRain, method: methodLabel(method), irrigationMm: plan.totalGross } : null,
+        risks: loopCatalog ? cropRisks(loopCatalog, fc.data.days) : null,
+        alternatives: loopCatalog && profile ? lowerWaterAlternatives(profile, loopCatalog.crop.key, m.dashboard.drought) : null,
+      };
+      setResult({ ctx, plan, out: g, fetchedAt: fc.fetchedAt, cached: fc.cached, trace });
       g.kararlar.forEach((d, i) => s[i] === "uygulandı" && addLog(`Otomatik plana eklendi: ${d.baslik} (güven %${Math.round(d.guven * 100)})`));
       g.duzeltmeler.forEach((x) => addLog(`Güvenlik düzeltmesi: ${x}`));
       setStep(5);
@@ -243,7 +252,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
         {result && step === 5 && (
           <div className="trace">
             <b>🧭 Analiz adımları</b>
-            <ol>{buildDecisionTrace({ province: province.name, weather: current, drought: m.dashboard.drought, comparison: m.dashboard.comparison, alternatives: m.dashboard.alternatives, risks: m.dashboard.risks, mode: result.out.mode, decisions: result.out.kararlar.length }).map((t, i) => <li key={i} className="small">{t}</li>)}</ol>
+            <ol>{buildDecisionTrace({ province: result.ctx.il, weather: current, drought: m.dashboard.drought, comparison: m.dashboard.comparison, alternatives: result.trace.alternatives, risks: result.trace.risks, mode: result.out.mode, decisions: result.out.kararlar.length, crop: result.trace.crop }).map((t, i) => <li key={i} className="small">{t}</li>)}</ol>
             <p className="small muted">Bu adımlar uygulamanın kullandığı veri ve hesaplardır; modelin iç düşünceleri değildir.</p>
           </div>
         )}
