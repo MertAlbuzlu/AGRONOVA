@@ -41,14 +41,18 @@
 | Ekim takvimi | Genel Türkiye tarla/bahçe takvimi (Tarım ve Orman Bakanlığı / TAGEM rehberleri), 3 kış tipi | `src/data/catalog.ts` |
 | Anlık hava (81 il), 16 günlük tahmin, ET₀, toprak nemi | [Open-Meteo Forecast API](https://open-meteo.com/) | Canlı, tarayıcıdan |
 | İl iklim normalleri ve 10 yıllık geçmiş 2016–2025 (yıl yıl değerler, ay bazında don/sıcak/yağışlı gün sıklığı, eğilim; ET₀ FAO-56 Hargreaves) | [NASA POWER](https://power.larc.nasa.gov/) | `node scripts/prepare-data.mjs --climate-only` |
-| İlçe iklimi ve 10 yıllık geçmiş 2016–2025 (ilçe merkezi, aynı yöntem) | [Open-Meteo Historical (ERA5)](https://open-meteo.com/en/docs/historical-weather-api) | Canlı, ilçe seçilince; önbelleğe alınır |
+| İlçe iklimi ve 10 yıllık geçmiş 2016–2025 (973 ilçe merkezi, illerle aynı kaynak ve yöntem) | NASA POWER + Open-Meteo yükseklik | `node scripts/build-district-climate.mjs` (uygulamayla gelir, internet gerekmez) |
+| Uydu altlığı (açık lisans, çevrimdışı) | [NASA Blue Marble](https://earthobservatory.nasa.gov/features/BlueMarble) (kamu malı), NASA GIBS, zoom 5–8 | `node scripts/fetch-basemap.mjs` (uygulamayla gelir) |
+| Uydu altlığı (yüksek çözünürlük, isteğe bağlı) | Esri World Imagery (çevrimiçi; ticari kullanımda Esri lisansı gerekir) | Haritada "Detaylı uydu / Açık lisans" düğmesi |
 | 2050 iklim projeksiyonu | [Dünya Bankası İklim Portalı](https://climateknowledgeportal.worldbank.org/) CMIP6 çok-model medyanı, SSP2-4.5, 2040–2059 ile 1995–2014 arasındaki aylık fark (delta yöntemi) | `npm run data` ile üretilir |
 | Toprak: kil, kum, organik karbon | [ISRIC SoilGrids](https://soilgrids.org/) | Canlı (veri yoksa varsayılan tınlı toprak) |
 | İl sınırları | [geoBoundaries](https://www.geoboundaries.org/) ADM1 (OSM, CC BY-SA 2.0) | Tek seferlik |
 | İlçe sınırları (973 ilçe) | geoBoundaries ADM2 (OpenStreetMap, ODbL 1.0) | `node scripts/build-districts.mjs <ADM2_simplified.geojson>` |
 | Bitki katsayıları, su–verim ilişkisi | FAO-56, FAO-33, FAO ECOCROP | `src/data/crops.ts` |
 
-Bir servis cevap vermezse son başarılı veri kullanılır ve arayüzde "Önbellek" yazar.
+Bir servis cevap vermezse son başarılı veri kullanılır ve arayüzde "Önbellek" yazar. İl ve ilçe iklimi, 10 yıllık geçmiş, sınırlar ve NASA uydu altlığı uygulamayla gelir; internet yokken harita ve analizler çalışır (canlı hava ve tahmin son kayıttan, yapay zekâ kural tabanlı).
+
+**Yapay zekâ sayı denetimi:** Sohbet cevaplarındaki sayılar, modele gönderilen uygulama verisiyle otomatik karşılaştırılır (`src/modules/numberCheck.ts`). Cevabın altında "✓ 5/5 sayı veriyle eşleşti" ya da "⚠ … uygulama verisinde yok" rozeti görünür.
 
 ## Windows masaüstü uygulaması
 
@@ -58,6 +62,14 @@ AGRI BRAIN, Electron ile paketlenmiş bir Windows uygulamasıdır:
 - `AGRI-BRAIN-1.0.0-tasinabilir.exe`: kurulum gerektirmez, çift tıklayınca açılır.
 
 Uygulama imzasız olduğu için Windows SmartScreen ilk açılışta uyarı verebilir. "Ek bilgi" ve ardından "Yine de çalıştır" seçilmelidir.
+
+### Kod imzalama
+
+Kurulum dosyası imzasız olduğu için başka bir bilgisayarda Windows SmartScreen uyarı verir ("Ek bilgi → Yine de çalıştır"). İmzalamak için bir kod imzalama sertifikası (OV/EV ya da Azure Trusted Signing) gerekir; sertifika alındıktan sonra kod değişikliği gerekmez, electron-builder ortam değişkenleriyle otomatik imzalar:
+
+```powershell
+$env:CSC_LINK = "C:yolsertifika.pfx"; $env:CSC_KEY_PASSWORD = "<parola>"; npm run dist:win
+```
 
 ## Geliştirme
 

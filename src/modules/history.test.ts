@@ -90,6 +90,18 @@ describe("districts", () => {
     const adana = districts.filter((d) => d.properties.province === "Adana").map((d) => d.properties.name);
     expect(adana).toEqual(expect.arrayContaining(["Seyhan", "Çukurova", "Ceyhan", "Kozan", "Yüreğir"]));
   });
+  it("every district ships with its 10-year climate (same source as provinces); coastal ET₀ is repaired", () => {
+    const dc = read("district-climate.json");
+    expect(dc.source).toMatch(/NASA POWER 2016-2025/);
+    expect(Object.keys(dc.districts)).toHaveLength(973);
+    const of = (il: string, n: string) => dc.districts[districts.find((d) => d.properties.province === il && d.properties.name === n)!.properties.id];
+    expect(of("Adana", "Pozantı").climate.now.meanTemp).toBeLessThan(of("Adana", "Seyhan").climate.now.meanTemp - 4); // 1 200 m higher
+    expect(of("Adana", "Karataş").et0FromProvince).toBe(true);
+    for (const c of Object.values(dc.districts) as { climate: { now: { annualEt0: number } }; history: ClimateHistory }[]) {
+      expect(c.history.years).toHaveLength(10);
+      expect(c.climate.now.annualEt0).toBeGreaterThan(400);
+    }
+  });
   it("a district's climate drives the dashboard and the AI context names the district", () => {
     const adana = prov("Adana");
     const cooler = { ...adana.climate!.now, meanTemp: adana.climate!.now.meanTemp - 6, annualPrecip: adana.climate!.now.annualPrecip + 400 };

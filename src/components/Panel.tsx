@@ -41,7 +41,7 @@ interface LogEntry { time: string; text: string }
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) : "—");
 const TYPE_ICON: Record<Decision["tur"], string> = { sulama: "💧", gübre: "🧪", koruma: "🛡️", ürün: "🌱", izleme: "👁️" };
 
-export interface DistrictInfo { name: string; status: "loading" | "ok" | "error"; error: string | null }
+export interface DistrictInfo { name: string; status: "loading" | "ok" | "error"; error: string | null; coastal?: boolean }
 export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onPlan, layerInfo, onClose, modules: m, district = null, onClearDistrict, districts = null, onDistrict }: {
   district?: DistrictInfo | null; onClearDistrict?: () => void; districts?: District[] | null; onDistrict?: (id: number | null) => void;
   modules: ModuleProps; onPlan: (cropKey?: string) => void; layerInfo: React.ReactNode; province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
@@ -148,9 +148,9 @@ export default function Panel({ province, current, settings, agri, profile, prod
               {district && <button className="ghost small" onClick={onClearDistrict}>İl geneline dön</button>}
             </label>
           )}
-          {district?.status === "loading" && <p className="small muted">⏳ {district.name} ilçesinin 10 yıllık iklimi yükleniyor (Open-Meteo ERA5)…</p>}
+          {district?.status === "loading" && <p className="small muted">⏳ {district.name} ilçesinin 10 yıllık iklimi açılıyor…</p>}
           {district?.status === "error" && <p className="small bad-text">{district.name} ilçe iklimi alınamadı ({district.error}); il merkezi verisi gösteriliyor.</p>}
-          {district?.status === "ok" && <p className="small muted">İklim, su ve risk hesapları {district.name} ilçe merkezine göre; üretim (TÜİK) il geneli.</p>}
+          {district?.status === "ok" && <p className="small muted">İklim, su ve risk hesapları {district.name} ilçe merkezine göre (NASA POWER 2016–2025); üretim (TÜİK) il geneli.{district.coastal ? " Kıyı ilçesi: buharlaşma (ET₀) il merkezinden alındı." : ""}</p>}
           {current && <p className="muted">{current.temp.toFixed(1)}°C · {weatherText(current.code)} · Nem %{current.humidity} · Rüzgâr {current.wind} km/s</p>}
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Paneli kapat">✕</button>

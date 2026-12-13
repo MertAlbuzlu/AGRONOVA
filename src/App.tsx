@@ -3,8 +3,9 @@ import MapView from "./components/MapView";
 import Panel from "./components/Panel";
 import { PANEL_TABS, type PanelTab } from "./components/panelTabs";
 import TurkeyOverview from "./components/TurkeyOverview";
+import FutureSwitch from "./components/FutureSwitch";
 import SettingsDialog, { loadSettings } from "./components/SettingsDialog";
-import { currentWeather, districtClimate, forecast, hourly48, soil as fetchSoil, loadAgri, loadDistricts, loadProvinces, type Current, type DistrictClimate, type DistrictFeature, type Live, type MonthDelta, type Province } from "./services/live";
+import { currentWeather, districtClimate, forecast, hourly48, soil as fetchSoil, loadAgri, loadDistricts, loadProvinces, type Current, type DistrictClimate, type DistrictFeature, type Live, type Province } from "./services/live";
 import { FEATURES, RULES, type OperationType } from "./config/agriRules";
 import { deriveDashboard } from "./modules/dashboard";
 import { defaultCompareKeys } from "./modules/cropComparisonService";
@@ -32,6 +33,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [layer, setLayer] = useState<LayerId>("water"); // opens on the water balance: the problem the app solves, at a glance
   const [productSel, setProductSel] = useState<ProductSelection | null>(null);
+  const [mapYear, setMapYear] = useState<"now" | "2050">("now"); // water balance map: today or the 2050 projection
   const [settings, setSettings] = useState(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [agri, setAgri] = useState<AgriData | null>(null);
@@ -45,8 +47,7 @@ export default function App() {
   const aiSettings = { ...settings, apiKey: aiKey };
 
   useEffect(() => { loadAgri().then(setAgri).catch((e) => setError(`Tarım verisi yüklenemedi: ${e.message}`)); }, []);
-  const [deltas, setDeltas] = useState<MonthDelta[] | null>(null); // CMIP6 2050 change, applied to district history
-  useEffect(() => { loadProvinces().then((d) => { setProvinces(d.provinces); setDeltas(d.cmip6Deltas ?? null); }).catch((e) => setError(`İl verisi yüklenemedi: ${e.message}`)); }, []);
+  useEffect(() => { loadProvinces().then((d) => setProvinces(d.provinces)).catch((e) => setError(`İl verisi yüklenemedi: ${e.message}`)); }, []);
   useEffect(() => {
     if (!provinces) return;
     const load = () => currentWeather(provinces).then(setWeather).catch((e) => setError(`Canlı hava verisi alınamadı: ${e.message}`));
@@ -88,10 +89,10 @@ export default function App() {
   const pickDistrict = useCallback((id: number | null) => {
     setDistrict(id);
     const d = provDistricts?.find((x) => x.properties.id === id)?.properties;
-    if (id == null || !d || !deltas) return;
+    if (id == null || !d) return;
     setDc(null);
-    districtClimate(d, deltas).then((r) => setDc({ id, data: r.data })).catch((e) => setDc({ id, error: (e as Error).message }));
-  }, [provDistricts, deltas]);
+    districtClimate(d).then((data) => setDc({ id, data })).catch((e) => setDc({ id, error: (e as Error).message }));
+  }, [provDistricts]);
   const dClim = dc && dc.id === district && "data" in dc ? dc.data : null;
   const districtStatus = dFeat ? (dClim ? "ok" : dc && dc.id === district && "error" in dc ? "error" : "loading") : null;
   // With a district's climate loaded, crop suitability and water balance use it; TÜİK production stays province-level.
@@ -145,11 +146,12 @@ export default function App() {
   const fill = useCallback((id: number) => {
     if (!provinces) return NO_DATA;
     const p = provinces[id];
+    if (layer === "water" && mapYear === "2050" && p.climate) return weatherColor("water", p.climate.y2050.annualPrecip - p.climate.y2050.annualEt0!);
     if (layer !== "urun") return weatherColor(layer, WEATHER[layer].value(p, weather?.data[id]));
     if (!productSel) return NO_DATA;
     if (productSel.kind === "group") return scale(GROUP_COLORS, shareToT(shares?.[p.name] ?? 0, maxShare));
     return cropColor(profiles[p.name], productSel.key, range);
-  }, [provinces, layer, weather, productSel, shares, maxShare, profiles, range]);
+  }, [provinces, layer, weather, productSel, shares, maxShare, profiles, range, mapYear]);
   // Districts take the live weather layers' colours from their own centre; other layers show the province colour through.
   const districtFill = useCallback((id: number) => {
     if (!baseProvince || (layer !== "temp" && layer !== "feels" && layer !== "humidity")) return null;
@@ -165,12 +167,15 @@ export default function App() {
       const s = pr?.productSuitabilityMap[productSel.key];
       return s ? [`${s.crop.name}: ${s.status === "YESIL" ? `yetişir · ${LEVEL_LABEL[s.suitabilityLevel]}` : "yetişmez"}`] : [];
     }
+    const c = provinces[id].climate;
+    if (layer === "water" && c) return [`Su dengesi: bugün ${c.now.annualPrecip - c.now.annualEt0!} → 2050 ${c.y2050.annualPrecip - c.y2050.annualEt0!} mm/yıl`];
     return pr ? ["En çok üretilen: " + pr.top4Products.slice(0, 3).map((k) => pr.productSuitabilityMap[k].crop.name).join(", ")] : [];
   }, [provinces, agri, profiles, layer, productSel, shares]);
-  const legend = legendFor(layer, productSel, agri);
+  const legend0 = legendFor(layer, productSel, agri);
+  const legend = layer === "water" && mapYear === "2050" ? { ...legend0, title: "Su dengesi · 2050 projeksiyonu", note: "CMIP6 SSP2-4.5, 2040–2059" } : legend0;
 
   const dashboardRaw = useMemo(() => deriveDashboard({
-    agri, province: activeProvince, district: dClim && dFeat ? dFeat.name : null, historySource: dClim ? "Open-Meteo ERA5, ilçe merkezi" : "NASA POWER, il merkezi",
+    agri, province: activeProvince, district: dClim && dFeat ? dFeat.name : null, historySource: dClim ? "NASA POWER, ilçe merkezi" : "NASA POWER, il merkezi",
     productKey: sel.product, compareKeys, scenario: scenarioDebounced, days, hours, operation, soil: soilNow, weather: activeCurrent, weatherCached: weather?.cached,
   }), [agri, activeProvince, dClim, dFeat, sel.product, compareKeys, scenarioDebounced, days, hours, operation, soilNow, activeCurrent, weather]);
   const dashboard = useDeferredValue(dashboardRaw); // keeps slider dragging smooth
@@ -179,19 +184,35 @@ export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem("ab-theme") === "dark");
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; localStorage.setItem("ab-theme", dark ? "dark" : "light"); }, [dark]);
   const [demo, setDemo] = useState<number | null>(null);
+  const pendingDistrict = useRef<string | null>(null); // demo: open this district once the province's districts are loaded
+  useEffect(() => {
+    const want = pendingDistrict.current;
+    const d = want ? provDistricts?.find((x) => x.properties.name === want) : null;
+    if (d) { pendingDistrict.current = null; pickDistrict(d.properties.id); }
+  }, [provDistricts, pickDistrict]);
   const demoStep = (i: number) => {
     setDemo(i);
     const van = provinces?.findIndex((p) => p.name === "Van") ?? -1;
-    if (i === 0) { setSelected(null); setLayer("water"); setScenarioNow(BASE_SCENARIO); }
-    if (i === 1) { if (van >= 0) setSelected(van); setLayer("temp"); setPanelTab("urunler"); setScenarioNow(BASE_SCENARIO); }
-    if (i === 2) {
+    const adana = provinces?.findIndex((p) => p.name === "Adana") ?? -1;
+    if (i !== 7) setAiOpen(false);
+    if (i === 0) { setSelected(null); setLayer("water"); setMapYear("now"); setScenarioNow(BASE_SCENARIO); }
+    if (i === 1) { setSelected(null); setLayer("water"); setMapYear("2050"); setScenarioNow(BASE_SCENARIO); }
+    if (i === 2) { setMapYear("now"); if (van >= 0) setSelected(van); setLayer("temp"); setPanelTab("urunler"); setScenarioNow(BASE_SCENARIO); }
+    if (i === 3) {
       const keys = ["arpa", "bugday", "sekerpancari"];
       if (sel.province === "Van") setCompareKeys(keys); else { pendingCompare.current = keys; if (van >= 0) setSelected(van); }
       dispatch({ type: "product", product: "sekerpancari" }); // after the province action in the same batch, so it is kept
       setPanelTab("urunler"); setScenarioNow(BASE_SCENARIO);
     }
-    if (i === 3) { setPanelTab("su"); setScenarioNow({ ...RULES.scenario.demo }); setTimeout(() => document.getElementById("senaryo")?.scrollIntoView({ behavior: "smooth" }), 300); }
-    if (i === 4) { setPanelTab("su"); setTimeout(() => document.getElementById("su")?.scrollIntoView({ behavior: "smooth" }), 300); }
+    if (i === 4) {
+      setScenarioNow(BASE_SCENARIO); setPanelTab("su"); setLayer("water");
+      if (sel.province === "Adana" && provDistricts) { const k = provDistricts.find((x) => x.properties.name === "Kozan"); if (k) pickDistrict(k.properties.id); }
+      else { pendingDistrict.current = "Kozan"; if (adana >= 0) setSelected(adana); }
+      setTimeout(() => document.getElementById("gecmis")?.scrollIntoView({ behavior: "smooth" }), 600);
+    }
+    if (i === 5) { setPanelTab("su"); setScenarioNow({ ...RULES.scenario.demo }); setTimeout(() => document.getElementById("senaryo")?.scrollIntoView({ behavior: "smooth" }), 300); }
+    if (i === 6) { setPanelTab("su"); setTimeout(() => document.getElementById("su")?.scrollIntoView({ behavior: "smooth" }), 300); }
+    if (i === 7) { setScenarioNow(BASE_SCENARIO); setAiTab("chat"); setAiOpen(true); }
   };
 
   // What the AI chat sees: the same things the user sees.
@@ -238,9 +259,10 @@ export default function App() {
       <main className={`main ${selected != null ? "with-panel" : ""} ${aiOpen ? "ai-open" : ""}`}>
         <div className="mapcol">
           {provinces ? (
-            <>{FEATURES.kpiStrip && dashboard.kpis && sel.province && <KpiStrip kpis={dashboard.kpis} province={sel.province} scenario={scenarioDebounced} highlight={demo === 4} />}
+            <>{FEATURES.kpiStrip && dashboard.kpis && sel.province && <KpiStrip kpis={dashboard.kpis} province={sel.province} scenario={scenarioDebounced} highlight={demo === 6} />}
             <MapView provinces={provinces} current={weather?.data ?? null} fill={fill} legend={legend} tooltipLines={tooltipLines} selected={selected} onSelect={setSelected}
-              districts={provDistricts} districtFill={districtFill} districtCurrent={districtCurrent} selectedDistrict={district} onDistrict={pickDistrict} /></>
+              districts={provDistricts} districtFill={districtFill} districtCurrent={districtCurrent} selectedDistrict={district} onDistrict={pickDistrict} />
+            {layer === "water" && selected == null && <FutureSwitch provinces={provinces} year={mapYear} onYear={setMapYear} />}</>
           ) : <div className="loading">Harita yükleniyor…</div>}
           {profile && <Top4Strip profile={profile} selected={sel.product} onSelect={(k) => dispatch({ type: "product", product: k })} />}
         </div>
@@ -251,7 +273,7 @@ export default function App() {
           </aside>
         ) : provinces && selected != null ? (
           <Panel province={{ ...activeProvince!, climate: activeProvince!.climate! }} current={activeCurrent} settings={aiSettings} agri={agri}
-            district={dFeat ? { name: dFeat.name, status: districtStatus!, error: dc && "error" in dc ? dc.error : null } : null} onClearDistrict={() => pickDistrict(null)}
+            district={dFeat ? { name: dFeat.name, status: districtStatus!, error: dc && "error" in dc ? dc.error : null, coastal: !!dClim?.et0FromProvince } : null} onClearDistrict={() => pickDistrict(null)}
             districts={provDistricts?.map((d) => d.properties) ?? null} onDistrict={pickDistrict}
             profile={profile} product={sel.product} onSelectProduct={(k) => dispatch({ type: "product", product: k })} onPlan={openPlan} layerInfo={layerInfo} onClose={() => setSelected(null)}
             modules={{ dashboard, tab: panelTab, onTab: setPanelTab, compareKeys, onCompareKeys: setCompareKeys, scenario, onScenario: setScenarioNow, operation, onOperation: setOperation }} />

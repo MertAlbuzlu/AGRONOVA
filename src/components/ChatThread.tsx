@@ -2,12 +2,13 @@
 // newest at the bottom with auto-scroll, input pinned below. Enter sends, Shift+Enter adds a line.
 import { useEffect, useRef, useState } from "react";
 import type { CallInfo } from "../ai/bridge";
-import { CallBadge } from "./CallBadge";
+import { CallBadge, CheckBadge } from "./CallBadge";
+import type { NumberCheck } from "../modules/numberCheck";
 import RichText from "./RichText";
 import type { Evidence } from "../modules/aiAdvisorService";
 
 /** Where an answer came from and what it was grounded on (shown under AI bubbles). */
-export interface AnswerMeta { source: "ai" | "kural"; confidence: "yüksek" | "orta" | "düşük"; evidence: Evidence; notice: string | null; call?: CallInfo | null; contextFields?: number }
+export interface AnswerMeta { source: "ai" | "kural"; confidence: "yüksek" | "orta" | "düşük"; evidence: Evidence; notice: string | null; call?: CallInfo | null; contextFields?: number; check?: NumberCheck }
 export interface ThreadMessage { role: "user" | "assistant"; content: string; time?: string; error?: boolean; meta?: AnswerMeta }
 
 interface Props {
@@ -88,6 +89,7 @@ function AnswerFooter({ meta }: { meta: AnswerMeta }) {
       <span className={`src-badge ${meta.source}`}>{meta.source === "ai" ? "🤖 Yapay zekâ (Groq)" : "📐 Kural tabanlı"}</span>
       <span className={`conf ${meta.confidence}`}>Güven: {meta.confidence}</span>
       {meta.call && <CallBadge call={meta.call} fields={meta.contextFields} />}
+      {meta.check && <CheckBadge check={meta.check} />}
       {meta.notice && <p className="small notice">{meta.notice}</p>}
       <details>
         <summary>Kullanılan Veriler ve Analiz Gerekçesi</summary>

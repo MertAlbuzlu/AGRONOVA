@@ -24,8 +24,8 @@ export interface DashboardInput {
   hours: HourWeather[] | null; // 48-hour hourly forecast
   operation: OperationType;
   soil?: Soil | null; // ISRIC SoilGrids (erosion)
-  historySource?: string;
-  district?: string | null; // open district (its climate is in province.climate) // where province.history comes from (NASA POWER for provinces, Open-Meteo ERA5 for districts)
+  historySource?: string; // where province.history comes from (il or ilçe centre)
+  district?: string | null; // open district (its climate is in province.climate)
   weather: Current | null;
   weatherCached?: boolean;
   today?: Date;

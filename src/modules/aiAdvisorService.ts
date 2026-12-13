@@ -2,6 +2,7 @@
 // answer, a rule-based answer when Groq is unavailable, and the explainable steps of the autonomous loop.
 import { CHAT_SYSTEM, type ChatMessage } from "../ai/assistant";
 import { generate, lastCallInfo, type CallInfo } from "../ai/bridge";
+import { checkNumbers, type NumberCheck } from "./numberCheck";
 import type { Current } from "../services/live";
 import type { ComparisonResult } from "./cropComparisonService";
 import { DROUGHT_LABEL, type AlternativesResult, type DroughtAnalysis } from "./waterDroughtService";
@@ -55,7 +56,7 @@ export function buildAdvisorContext(i: AdvisorInput): AdvisorContext {
   const ranking = sr ? Object.values(sr.baseScores).filter((s) => s.grows).sort((a, b) => b.overall - a.overall).slice(0, 5) : [];
   const realDrought = sr ? (i.drought ? sr.baseDrought : null) : i.drought;
   return {
-    selectedProvince: i.province ? { il: i.province, ilce: i.district ?? null, iklimKaynagi: i.district ? `${i.district} ilçe merkezi, Open-Meteo ERA5 2016–2025 (üretim verisi il geneli, TÜİK)` : "il merkezi, NASA POWER 2016–2025", kisTipi: i.regime, iklim: c ? { yillikYagis_mm: c.annualPrecip, ortSicaklik_C: c.meanTemp, donGunu: c.frostDays, sicakGun35: c.hotDays } : null } : null,
+    selectedProvince: i.province ? { il: i.province, ilce: i.district ?? null, iklimKaynagi: i.district ? `${i.district} ilçe merkezi, NASA POWER 2016–2025 (üretim verisi il geneli, TÜİK)` : "il merkezi, NASA POWER 2016–2025", kisTipi: i.regime, iklim: c ? { yillikYagis_mm: c.annualPrecip, ortSicaklik_C: c.meanTemp, donGunu: c.frostDays, sicakGun35: c.hotDays } : null } : null,
     liveWeather: i.weather ? { kaynak: i.weatherCached ? "Open-Meteo (son kayıt, canlı değil)" : "Open-Meteo (canlı)", sicaklik_C: i.weather.temp, hissedilen_C: i.weather.feels, nem_yuzde: i.weather.humidity, ruzgar_kmh: i.weather.wind, yagis_mm: i.weather.precip } : null,
     topCrops: ranking.map((s) => ({ urun: s.name, skor: s.overall, suIhtiyaci_mm: sr!.baseProfile.productSuitabilityMap[s.key].waterBalance.requirement, uretim_ton: Math.round(sr!.baseProfile.productSuitabilityMap[s.key].localTon) })),
     comparisonResult: i.comparison ? {
@@ -86,7 +87,7 @@ export function buildAdvisorContext(i: AdvisorInput): AdvisorContext {
 
 export type Confidence = "yüksek" | "orta" | "düşük";
 export interface Evidence { sources: string[]; weather: string[]; crops: string[]; risks: string[]; scenario: string | null; missing: string[] }
-export interface AdvisorReply { text: string; source: "ai" | "kural"; confidence: Confidence; evidence: Evidence; notice: string | null; call?: CallInfo | null; contextFields?: number }
+export interface AdvisorReply { text: string; source: "ai" | "kural"; confidence: Confidence; evidence: Evidence; notice: string | null; call?: CallInfo | null; contextFields?: number; check?: NumberCheck }
 
 /** The model ends its answer with "GÜVEN: yüksek|orta|düşük"; split it off. */
 export function parseAdvisorReply(raw: string): { answer: string; confidence: Confidence | null } {
@@ -202,7 +203,7 @@ export async function askAdvisor(apiKey: string, fullContext: AdvisorContext, hi
   try {
     const raw = await generate(apiKey, { system: `${CHAT_SYSTEM}${ADVISOR_RULES}\n\nUygulama verileri:\n${JSON.stringify(context)}`, messages: history.slice(-12), maxTokens: 1200 });
     const { answer, confidence } = parseAdvisorReply(raw);
-    return { text: answer, source: "ai", confidence: confidence ?? dataConfidence(context), evidence, notice: null, call: lastCallInfo(), contextFields: Object.values(context).filter((v) => v != null && !(Array.isArray(v) && !v.length)).length };
+    return { text: answer, source: "ai", confidence: confidence ?? dataConfidence(context), evidence, notice: null, call: lastCallInfo(), check: checkNumbers(answer, context), contextFields: Object.values(context).filter((v) => v != null && !(Array.isArray(v) && !v.length)).length };
   } catch (e) {
     return fallback(`Groq yanıt vermedi (${(e as Error).message}) — kural tabanlı cevap gösteriliyor.`);
   }

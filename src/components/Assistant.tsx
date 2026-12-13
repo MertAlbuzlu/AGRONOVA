@@ -79,7 +79,7 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
       // Advisor: Groq with the structured app context and an evidence block; rules when Groq is unavailable. Never throws.
       setChatBusy(true);
       const reply = await askAdvisor(apiKey, context(h.filter((m) => m.role === "user").map((m) => m.content)) as AdvisorContext, history);
-      put(c, [...h, { role: "assistant", content: reply.text, time: nowTime(), meta: { source: reply.source, confidence: reply.confidence, evidence: reply.evidence, notice: reply.notice, call: reply.call, contextFields: reply.contextFields } }]);
+      put(c, [...h, { role: "assistant", content: reply.text, time: nowTime(), meta: { source: reply.source, confidence: reply.confidence, evidence: reply.evidence, notice: reply.notice, call: reply.call, contextFields: reply.contextFields, check: reply.check } }]);
       setChatBusy(false);
       return;
     }

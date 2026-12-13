@@ -3,7 +3,7 @@ import { useState } from "react";
 import { askAdvisor, type AdvisorContext, type AdvisorReply } from "../modules/aiAdvisorService";
 import { differenceFrom, irrigationContext, IRRIGATION_METHODS, methodLabel, type IrrigationAnalysis, type IrrigationMethod } from "../modules/irrigationAnalysisService";
 import RichText from "./RichText";
-import { CallBadge } from "./CallBadge";
+import { CallBadge, CheckBadge } from "./CallBadge";
 
 const QUESTION = "Bu ürün ve il için sulama yöntemlerini karşılaştır: hangisi en yüksek verimi, hangisi en az suyu sağlıyor ve en sürdürülebilir yöntem hangisi? Sayıları yalnızca irrigationAnalysis verisinden al. Verimin toprak, gübreleme, çeşit, hastalık, iklim ve uygulama kalitesine de bağlı olduğunu kısaca belirt ve güven düzeyini irrigationAnalysis.guvenDuzeyi alanından ver.";
 const fmt = (n: number) => n.toLocaleString("tr-TR");
@@ -86,7 +86,7 @@ export function IrrigationCard({ analysis: a, apiKey, advisor }: { analysis: Irr
         <button className="primary" onClick={explain} disabled={busy}>{busy ? "Değerlendiriliyor…" : "🤖 AI değerlendirmesi"}</button>
         {ai?.key === key && (
           <div className="irr-ai-text">
-            <span className={`src-badge ${ai.reply.source}`}>{ai.reply.source === "ai" ? "Groq yapay zekâ" : "Kural tabanlı"}</span> <span className="small muted">güven: {ai.reply.confidence}</span>{ai.reply.call && <> <CallBadge call={ai.reply.call} fields={ai.reply.contextFields} /></>}
+            <span className={`src-badge ${ai.reply.source}`}>{ai.reply.source === "ai" ? "Groq yapay zekâ" : "Kural tabanlı"}</span> <span className="small muted">güven: {ai.reply.confidence}</span>{ai.reply.call && <> <CallBadge call={ai.reply.call} fields={ai.reply.contextFields} /></>}{ai.reply.check && <> <CheckBadge check={ai.reply.check} /></>}
             {ai.reply.notice && <p className="small muted">{ai.reply.notice}</p>}
             <RichText text={ai.reply.text} />
           </div>

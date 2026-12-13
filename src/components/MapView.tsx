@@ -1,12 +1,20 @@
 // Leaflet map of the 81 provinces over satellite imagery, with the selected province's districts drawn on top. Colours, legend and tooltip line come from the caller
 // (see map/layers.ts), so the map knows nothing about weather or crops.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Legend } from "../map/layers";
 import { weatherText, type Current, type DistrictFeature, type Province } from "../services/live";
 
 const SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+// Open-licence base shipped with the app: NASA Blue Marble (public domain), zoom 5–8 (scripts/fetch-basemap.mjs).
+// It always sits underneath, so the map still has imagery offline or when the Esri layer is switched off.
+const BLUE_MARBLE = `${import.meta.env.BASE_URL}tiles/bluemarble/{z}/{x}/{y}.jpg`;
+export type Basemap = "esri" | "nasa";
+const BASEMAP_LABEL: Record<Basemap, { label: string; title: string }> = {
+  esri: { label: "Detaylı uydu", title: "Esri World Imagery: yüksek çözünürlük, internet gerekir; ticari kullanım için Esri lisansı gerekir" },
+  nasa: { label: "Açık lisans", title: "NASA Blue Marble: kamu malı, uygulamayla birlikte gelir, internetsiz çalışır (500 m çözünürlük)" },
+};
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 interface Props {
@@ -31,6 +39,8 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
   const mapRef = useRef<L.Map | null>(null);
   const home = useRef<L.LatLngBounds | null>(null);
   const dLayer = useRef<L.GeoJSON | null>(null);
+  const esri = useRef<L.TileLayer | null>(null);
+  const [basemap, setBasemap] = useState<Basemap>(() => (localStorage.getItem("ab-basemap") === "nasa" ? "nasa" : "esri"));
   const props = useRef({ provinces, current, fill, tooltipLines, selected, onSelect, districtFill, districtCurrent, selectedDistrict, onDistrict });
   props.current = { provinces, current, fill, tooltipLines, selected, onSelect, districtFill, districtCurrent, selectedDistrict, onDistrict };
 
@@ -68,7 +78,8 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
     // Only the tile provider's required credit stays on the map (small, transparent: .leaflet-control-attribution in App.css).
     // The data sources (geoBoundaries/OSM, Open-Meteo, NASA POWER, TÜİK) are credited in the "Kaynaklar" line under the map.
     map.attributionControl.setPrefix(false);
-    L.tileLayer(SATELLITE, { attribution: "© Esri, Maxar, Earthstar Geographics", maxZoom: 11, maxNativeZoom: 13 }).addTo(map);
+    L.tileLayer(BLUE_MARBLE, { attribution: "NASA Blue Marble", maxZoom: 11, maxNativeZoom: 8, minNativeZoom: 5, bounds: L.latLngBounds([28, 16], [50, 54]) }).addTo(map);
+    esri.current = L.tileLayer(SATELLITE, { attribution: "© Esri, Maxar, Earthstar Geographics", maxZoom: 11, maxNativeZoom: 13 });
     let disposed = false; // StrictMode mounts twice: ignore the fetch of a removed map
     fetch(`${import.meta.env.BASE_URL}data/provinces.geojson`).then((r) => r.json()).then((fc) => {
       if (disposed) return;
@@ -99,6 +110,14 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
       path.setStyle(style(path.feature.properties!.id));
     });
   }, [fill, selected]);
+
+  // Esri imagery on top of the bundled NASA base, or off (licence-free, fully offline).
+  useEffect(() => {
+    const map = mapRef.current, layer = esri.current;
+    if (!map || !layer) return;
+    if (basemap === "esri") layer.addTo(map); else layer.remove();
+    localStorage.setItem("ab-basemap", basemap);
+  }, [basemap]);
 
   // District layer: rebuilt when the province (and so its district list) changes.
   useEffect(() => {
@@ -146,6 +165,11 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
   return (
     <div className="map-wrap">
       <div ref={el} className="map" role="application" aria-label="Türkiye il haritası" />
+      <div className="basemaps" role="group" aria-label="Harita altlığı">
+        {(Object.keys(BASEMAP_LABEL) as Basemap[]).map((b) => (
+          <button key={b} className={basemap === b ? "on" : ""} aria-pressed={basemap === b} title={BASEMAP_LABEL[b].title} onClick={() => setBasemap(b)}>{BASEMAP_LABEL[b].label}</button>
+        ))}
+      </div>
       <div className="legend">
         <div className="legend-title">{legend.title}</div>
         <div className="legend-bar" style={{ background: `linear-gradient(90deg, ${legend.colors.join(",")})` }} />

@@ -2,7 +2,6 @@
 // Every fetch keeps its last good result in localStorage so a demo survives a network outage.
 import { DEFAULT_SOIL, textureOf, type ClimateSummary, type DayWeather, type Soil } from "../engine/engine";
 import type { ClimateHistory } from "../modules/historyService";
-import { climateFromDaily, type Day } from "../domain/climateStats";
 
 export interface Province { id: number; name: string; iso: string; lat: number; lon: number; climate: { now: ClimateSummary; y2050: ClimateSummary } | null; history?: ClimateHistory }
 /** CMIP6 monthly change to 2040–2059 (added °C to Tmax/Tmin, precipitation ratio), January first. */
@@ -124,24 +123,14 @@ export function loadDistricts(): Promise<DistrictFeature[]> {
   return districtFile;
 }
 
-export interface DistrictClimate { climate: { now: ClimateSummary; y2050: ClimateSummary }; history: ClimateHistory }
-/** 10 years (2016–2025) of daily ERA5 reanalysis at the district centre (Open-Meteo archive), summarised like the provinces.
- *  Only the small summary is cached, so a district opened once also works offline. */
-export function districtClimate(d: District, deltas: MonthDelta[]) {
-  return cachedFetch<DistrictClimate>(
-    `oma10-${d.id}`,
-    `https://archive-api.open-meteo.com/v1/archive?latitude=${d.lat}&longitude=${d.lon}&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Europe%2FIstanbul`,
-    (j) => {
-      const days: Day[] = [];
-      j.daily.time.forEach((t: string, i: number) => {
-        const tx = j.daily.temperature_2m_max[i], tn = j.daily.temperature_2m_min[i], p = j.daily.precipitation_sum[i];
-        if (tx == null || tn == null || p == null) return; // missing day
-        const date = new Date(t + "T00:00:00Z");
-        days.push({ year: date.getUTCFullYear(), month: date.getUTCMonth(), doy: Math.floor((date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 0)) / 864e5), tx, tn, p });
-      });
-      if (days.length < 3000) throw new Error("ilçe iklim verisi eksik");
-      return climateFromDaily(days, d.lat, deltas);
-    },
-    20000
-  );
+export interface DistrictClimate { climate: { now: ClimateSummary; y2050: ClimateSummary }; history: ClimateHistory; et0FromProvince?: boolean }
+let districtClimateFile: Promise<Record<string, DistrictClimate>> | null = null;
+/** 10-year climate (2016–2025), 2050 projection and history of every district, precomputed with the provinces' source and
+ *  method (NASA POWER, scripts/build-district-climate.mjs) and shipped with the app: no network, no API limit. */
+export async function districtClimate(d: District): Promise<DistrictClimate> {
+  districtClimateFile ??= fetch(`${import.meta.env.BASE_URL}data/district-climate.json`).then((r) => { if (!r.ok) throw new Error("ilçe iklim dosyası"); return r.json(); }).then((j) => j.districts);
+  districtClimateFile.catch(() => { districtClimateFile = null; });
+  const c = (await districtClimateFile)[d.id];
+  if (!c) throw new Error("bu ilçe için iklim verisi yok");
+  return c;
 }

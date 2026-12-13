@@ -30,7 +30,7 @@ export function planFacts(data: AgriData, profile: ProvinceProfile, p: ProductSu
     il: profile.ilId,
     ilce: place.ilce ?? null,
     yer: place.ilce ? `${profile.ilId} › ${place.ilce}` : profile.ilId,
-    iklimKaynagi: place.ilce ? `${place.ilce} ilçe merkezi, Open-Meteo ERA5 2016–2025 (üretim verisi il geneli, TÜİK)` : "il merkezi, NASA POWER 2016–2025",
+    iklimKaynagi: place.ilce ? `${place.ilce} ilçe merkezi, NASA POWER 2016–2025 (üretim verisi il geneli, TÜİK)` : "il merkezi, NASA POWER 2016–2025",
     sulama: irr && irr.netIrrigationMm > 0 ? {
       onerilenYontem: rec?.label ?? null, suTuketimi_m3_da: rec?.waterM3Da ?? null,
       uygunYontemler: irr.methods.filter((m) => m.suitable).map((m) => m.label),
