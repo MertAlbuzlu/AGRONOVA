@@ -242,7 +242,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand"><span className="logo">🧠</span><div><h1>AGRI BRAIN</h1><p>Yapay zekâ ile tarım planlama · Türkiye</p></div></div>
+        <div className="brand"><img className="logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="" /><div><h1>AGRONOVA</h1><p>Yapay zekâ ile tarım planlama · Türkiye</p></div></div>
         <label className="ilsec">İl
           <select value={sel.province ?? ""} onChange={(e) => setSelected(e.target.value ? provinces!.findIndex((p) => p.name === e.target.value) : null)}>
             <option value="">Türkiye geneli</option>

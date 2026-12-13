@@ -28,6 +28,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: "AGRI BRAIN",
+    icon: path.join(DIST, "logo.png"), // AGRONOVA emblem: window and taskbar icon
     backgroundColor: "#f3f6f2",
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.cjs") },
