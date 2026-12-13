@@ -210,7 +210,8 @@ export default function App() {
           </aside>
         )}
         <Assistant open={aiOpen} onClose={() => setAiOpen(false)} apiKey={aiKey} agri={agri} profile={profile} product={sel.product}
-          tab={aiTab} onTab={setAiTab} context={(texts) => ({ ...(provinces && agri ? withMentions(aiContext, texts, { provinces, profiles, weather: weather?.data ?? null, weatherCached: weather?.cached }, agri.catalog) : aiContext), ...(FEATURES.aiAdvisor ? dashboard.advisor : {}) })} onOpenSettings={() => setSettingsOpen(true)} />
+          tab={aiTab} onTab={setAiTab} context={(texts) => ({ ...(provinces && agri ? withMentions(aiContext, texts, { provinces, profiles, weather: weather?.data ?? null, weatherCached: weather?.cached }, agri.catalog) : aiContext), ...(FEATURES.aiAdvisor ? dashboard.advisor : {}) })} onOpenSettings={() => setSettingsOpen(true)}
+          provinceNames={sortedNames} onProvince={(n) => setSelected(provinces!.findIndex((p) => p.name === n))} />
       </main>
       {demo != null && <DemoBar step={demo} onStep={(i) => i >= 0 && demoStep(i)} onClose={() => { setDemo(null); setScenarioNow(BASE_SCENARIO); }} />}
       <SettingsDialog open={settingsOpen} value={settings} aiStatus={aiStatus} onAiStatus={setAiStatus} onClose={(s) => { setSettings(s); setSettingsOpen(false); }} />

@@ -21,11 +21,13 @@ interface Props {
   onTab: (t: "plan" | "chat") => void;
   context: (userTexts: string[]) => unknown; // screen data plus provinces/crops named in these messages, sent to the chat
   onOpenSettings: () => void;
+  provinceNames: string[]; // for the "Şehir" picker of the growing plan
+  onProvince: (name: string) => void;
 }
 
 const STAGE_ICON: Record<string, string> = { "Toprak hazırlığı": "🚜", "Tohum / fide / fidan": "🌱", "Ekim / dikim": "🕳️", "Gübreleme": "🧪", "Sulama": "💧", "Bakım ve koruma": "🛡️", "Hasat": "🧺", "Depolama ve satış": "🏪" };
 
-export default function Assistant({ open, onClose, apiKey, agri, profile, product, tab, onTab, context, onOpenSettings }: Props) {
+export default function Assistant({ open, onClose, apiKey, agri, profile, product, tab, onTab, context, onOpenSettings, provinceNames, onProvince }: Props) {
   const [cropKey, setCropKey] = useState<string | null>(product);
   const [plan, setPlan] = useState<GrowPlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,9 +99,15 @@ export default function Assistant({ open, onClose, apiKey, agri, profile, produc
 
       {tab === "plan" ? (
         <div className="as-body">
-          {!profile ? <p>Önce haritadan veya üstteki listeden bir il seçin.</p> : (
+          <label className="small">Şehir
+            <select value={profile?.ilId ?? ""} onChange={(e) => e.target.value && onProvince(e.target.value)}>
+              <option value="" disabled>Şehir seçin</option>
+              {provinceNames.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          {!profile ? <p className="small muted">Plan için bir şehir seçin.</p> : (
             <>
-              <label className="small">Ürün ({profile.ilId})
+              <label className="small">Ürün listesi
                 <select value={cropKey ?? ""} onChange={(e) => setCropKey(e.target.value)}>
                   <option value="" disabled>Ürün seçin</option>
                   <optgroup label="Yetişir">{profile.green.map((k) => <option key={k} value={k}>{profile.productSuitabilityMap[k].crop.icon} {profile.productSuitabilityMap[k].crop.name}</option>)}</optgroup>
