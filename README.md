@@ -1,167 +1,184 @@
-# AGRONOVA: Otonom Tarım Karar Sistemi
+<p align="center"><img src="public/logo.png" alt="AGRONOVA" width="140"></p>
 
-![AGRONOVA](public/logo.png)
+<h1 align="center">AGRONOVA: Otonom Tarım Karar Sistemi</h1>
 
-**Yapay zekâ ile sürdürülebilir bir gelecek:** Türkiye'nin 81 ili için canlı iklim haritası ve çiftçi adına sulama, gübre, verim ve 2050 iklim uyumu kararları veren otonom yapay zekâ sistemi.
+<p align="center">
+<b>Yapay zekâ ile sürdürülebilir bir gelecek.</b> Türkiye'nin 81 ili ve 973 ilçesi için canlı iklim verisiyle çalışan, çiftçi adına sulama, gübre, ürün seçimi ve 2050 iklim uyumu kararları veren otonom yapay zekâ sistemi.
+</p>
 
-## Problem
+<p align="center">
+<a href="https://github.com/MertAlbuzlu/AGRONOVA/actions/workflows/ci.yml"><img src="https://github.com/MertAlbuzlu/AGRONOVA/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
-- Türkiye'de tarım, kullanılan suyun en büyük payını tüketiyor ve bu suyun büyük kısmı salma (vahşi) sulamayla boşa gidiyor.
-- Kuraklık ve sıcak hava dalgaları her yıl artıyor. 2050 projeksiyonlarına göre birçok ilde bugün yetişen ürünler zorlanacak.
-- Çiftçinin elinde "ne zaman, ne kadar sulamalıyım, hangi ürünü ekmeliyim" sorularına veriye dayalı cevap veren bir araç yok.
+---
 
-## Çözüm
+## Bir bakışta
 
-1. **Bu ilde ne yetişiyor? (gerçek veri):** TÜİK il bazında bitkisel üretim istatistiklerinden (2023–2024 ortalaması, 204 ürün) her ilin en çok ürettiği ve Türkiye'de öne çıktığı ürünler. Örnek: Giresun → fındık (Türkiye'nin %12'si), Rize → çay (%67), Şanlıurfa → kırmızı mercimek, pamuk, Antep fıstığı (her biri ~%42).
-2. **Şimdi ne ekilir?** Seçilen ay için ekim/dikim önerileri: ilde gerçek üretim + ekim takvimi (ılıman/orta/sert kış) + **Türkiye'nin ithalat açığı** (TÜİK denge tabloları: soya %4, ayçiçeği %67, badem %72, pirinç %77, mısır %85 kendine yeterlilik) + 2050 iklim riski. Amaç: çiftçiyi kalkındırmak ve dışarıdan alımı azaltmak.
-3. **Ürün uygunluk analizi (il seçilince):** Katalogdaki 43 ürünün her biri il için **YEŞİL (yetişir)** veya **KIRMIZI (yetişmez)** olarak sınıflanır, seviye **Yüksek / Orta / Düşük** ve gerekçesiyle. Haritanın altında ilde **en çok üretilen 4 ürün** (TÜİK tonajı) kartları, sağda yeşil/kırmızı listeler ve seçilen ürünün detayı: su dengesi (ihtiyaç, sezondaki etkili yağış, sulama m³/ha, düzenleme önerileri) ve 12 aylık **ekim/dikim – hasat takvimi**.
-   - Kural: TÜİK'te ilde üretim varsa YEŞİL (Türkiye payı ≥ %1 veya ≥ 1.000 t ise Yüksek); yoksa iklim sınırları (kış soğuğu, sıcaklık birikimi, yağış, ekim takvimi) aşılıyorsa KIRMIZI/Düşük, aşılmıyorsa YEŞİL/Orta ("yeni fırsat").
-   - Yeni ürün eklemek için sadece `public/data/catalog.json`'a bir kayıt eklemek yeterli; kod değişmez.
-4. **Harita:** Uydu görüntüsü üzerinde, kontrastı yüksek renklerle 81 il. Üstteki katmanlar: Anlık sıcaklık, Hissedilen, Nem, Su dengesi ve **Ürünler**. Ürünler menüsünde 8 grup ve 43 ürün var. Bir **grup** seçilince (ör. Tüm tahıllar) iller Türkiye üretimindeki paya göre yeşilden (çok) kırmızıya (az) boyanır. Tek bir **ürün** seçilince yetiştirilebilen iller koyu maviden (en uygun) buz mavisine, yetişmeyen iller griye boyanır. Sağ paneldeki katman kartı seçili katmanın anlamını ve ilk 5 ili gösterir.
-5. **Yapay zekâ asistanı (🤖 Yapay zekâ butonu):** "Nasıl yetiştiririm?" sekmesi seçili il ve ürün için toprak hazırlığından satışa kadar 8 aşamalı yetiştirme planı (tohum, ekim, gübre, sulama, bakım, hasat) çıkarır. "Sor" sekmesi ekrandaki verileri bilen bir sohbet asistanıdır. Groq API anahtarı girilmezse plan uygulamanın kendi verilerinden kurallarla hazırlanır.
-4. **Canlı Türkiye ısı haritası:** 81 ilin anlık sıcaklık, hissedilen sıcaklık ve nem verisi, su dengesi (yağış − buharlaşma) ve 2050'ye kadar beklenen ısınma katmanları.
-5. **AGRONOVA otonom karar döngüsü:**
-
-| Adım | Ne yapar |
+| Değerlendirme ölçütü | AGRONOVA'daki karşılığı |
 |---|---|
-| **Algıla** | Open-Meteo'dan canlı hava, 16 günlük tahmin, ET₀ ve toprak nemi; ISRIC SoilGrids'ten toprak yapısı |
-| **Hesapla** | FAO-56 kök bölgesi su dengesi (sulama zamanı ve miktarı), FAO-33 verim tahmini, azot dengesi |
-| **Karar ver** | Groq üzerindeki dil modeli (yapay zekâ ajanı) tüm verileri birlikte yorumlar, tarihli, gerekçeli ve güven puanlı kararlar üretir |
-| **Denetle** | Güvenlik kuralları: Yapay zekâ FAO sınırlarını, azot üst sınırını ve tahmin penceresini aşamaz, aşarsa düzeltilir ve kayda geçer |
-| **Uygula** | 3 otonomi seviyesi: Öneri / Onaylı otonom / Tam otonom (güven ≥ %60 olan kararlar otomatik uygulanır) |
+| **Temaya hizmet** (sürdürülebilir gelecek) | Tarımda **suyu** azaltır (doğru sulama yöntemi ve az su isteyen ürün), çiftçiyi **2050 iklimine** hazırlar, **ithalat bağımlılığını** azaltacak ürünleri öne çıkarır. BM Sürdürülebilir Kalkınma Amaçları 2 (açlığa son), 6 (temiz su), 12 (sorumlu üretim) ve 13 (iklim eylemi) ile örtüşür. |
+| **Yapay zekâ kullanımı** | Groq üzerinde çalışan dil modeli (gpt-oss-120b) bir **otonom ajan** olarak canlı hava, toprak, 10 yıllık iklim geçmişi ve 2050 projeksiyonunu birlikte yorumlar; tarihli, gerekçeli, güven puanlı kararlar üretir. Ajanın kararları bilimsel sınırlarla **denetlenir**, sohbet cevaplarındaki **sayılar veriyle otomatik doğrulanır**. |
+| **Etki** | Örnek: Konya'da şeker pancarı için yer altı damla sulama, salmaya göre **dekar başına ~549 m³ (%47) su** tasarrufu ve daha yüksek verim. Türkiye geneli: 2050'de kritik kuraklıktaki il sayısı **21 → 35**; sistem bu illerde hangi ürünlerin zorlanacağını bugünden gösterir. |
 
-Çiftçi kararların gerekçesini sohbetle sorabilir ("Neden bu hafta gübre yok?").
+<p align="center"><img src="docs/screenshots/01-turkiye-2050.png" alt="Türkiye su dengesi, 2050 projeksiyonu" width="900"></p>
+<p align="center"><i>Türkiye su dengesi haritası, 2050 görünümü: kritik kuraklıktaki il sayısı 21'den 35'e çıkıyor (NASA POWER 2016–2025 + Dünya Bankası CMIP6 SSP2-4.5).</i></p>
 
-**Yapay zekâ sayı uydurmuyor:** Sulama ve gübre miktarları bilimsel standartlarla (FAO-56, FAO-33) hesaplanır. Yapay zekâ bu sayıları hava, toprak, ısı stresi ve 2050 iklimiyle birlikte yorumlayıp karar verir. Güvenlik katmanı da sınırların dışına çıkmasını engeller.
+---
 
-## Gerçek veri kaynakları
+## 1. Problem
 
-| Veri | Kaynak | Nasıl |
+- **Su:** Türkiye'de kullanılan suyun en büyük payını tarım tüketiyor ve bunun önemli bir kısmı salma (vahşi) sulamayla buharlaşıp boşa gidiyor. Haritada görüldüğü gibi ülkenin büyük bölümünde yıllık buharlaşma yağıştan fazla.
+- **İklim:** Kuraklık, sıcak hava dalgaları, geç don ve sağanaklar artıyor. 2050 projeksiyonlarına göre bugün yetişen birçok ürün birçok ilde zorlanacak.
+- **Karar eksikliği:** Çiftçinin "ne zaman, ne kadar sulamalıyım, hangi yöntemi kullanmalıyım, hangi ürünü ekmeliyim, bu hafta ilaçlama yapabilir miyim" sorularına **kendi ilçesine özel, veriye dayalı** cevap veren bir araç yok.
+- **Dışa bağımlılık:** Türkiye mısırın %15'ini, ayçiçeğinin üçte birini, soyanın neredeyse tamamını ithal ediyor (TÜİK denge tabloları). Hangi ilde bu ürünlerin yetişebileceği bilgisi çiftçiye ulaşmıyor.
+
+## 2. Temaya nasıl hizmet ediyor?
+
+AGRONOVA, "yapay zekâ ile sürdürülebilir gelecek" temasını dört somut kararla tarlaya indirir:
+
+| Sürdürülebilirlik hedefi | AGRONOVA ne yapar | Nerede görülür |
 |---|---|---|
-| İl bazında bitkisel üretim (204 ürün, ton) | [TÜİK MEDAS](https://biruni.tuik.gov.tr/medas/) Bitkisel Üretim İstatistikleri, 2023–2024 | `scripts/raw/` + `npm run agri` |
-| Kendine yeterlilik (%) ve ithalat (ton) | TÜİK MEDAS Bitkisel Ürün Denge Tabloları, 2023–2024 | `scripts/raw/` + `npm run agri` |
-| Ekim takvimi | Genel Türkiye tarla/bahçe takvimi (Tarım ve Orman Bakanlığı / TAGEM rehberleri), 3 kış tipi | `src/data/catalog.ts` |
-| Anlık hava (81 il), 16 günlük tahmin, ET₀, toprak nemi | [Open-Meteo Forecast API](https://open-meteo.com/) | Canlı, tarayıcıdan |
-| İl iklim normalleri ve 10 yıllık geçmiş 2016–2025 (yıl yıl değerler, ay bazında don/sıcak/yağışlı gün sıklığı, eğilim; ET₀ FAO-56 Hargreaves) | [NASA POWER](https://power.larc.nasa.gov/) | `node scripts/prepare-data.mjs --climate-only` |
-| İlçe iklimi ve 10 yıllık geçmiş 2016–2025 (973 ilçe merkezi, illerle aynı kaynak ve yöntem) | NASA POWER + Open-Meteo yükseklik | `node scripts/build-district-climate.mjs` (uygulamayla gelir, internet gerekmez) |
-| Uydu altlığı (açık lisans, çevrimdışı) | [NASA Blue Marble](https://earthobservatory.nasa.gov/features/BlueMarble) (kamu malı), NASA GIBS, zoom 5–8 | `node scripts/fetch-basemap.mjs` (uygulamayla gelir) |
-| Uydu altlığı (yüksek çözünürlük, isteğe bağlı) | Esri World Imagery (çevrimiçi; ticari kullanımda Esri lisansı gerekir) | Haritada "Detaylı uydu / Açık lisans" düğmesi |
-| 2050 iklim projeksiyonu | [Dünya Bankası İklim Portalı](https://climateknowledgeportal.worldbank.org/) CMIP6 çok-model medyanı, SSP2-4.5, 2040–2059 ile 1995–2014 arasındaki aylık fark (delta yöntemi) | `npm run data` ile üretilir |
-| Toprak: kil, kum, organik karbon | [ISRIC SoilGrids](https://soilgrids.org/) | Canlı (veri yoksa varsayılan tınlı toprak) |
-| İl sınırları | [geoBoundaries](https://www.geoboundaries.org/) ADM1 (OSM, CC BY-SA 2.0) | Tek seferlik |
-| İlçe sınırları (973 ilçe) | geoBoundaries ADM2 (OpenStreetMap, ODbL 1.0) | `node scripts/build-districts.mjs <ADM2_simplified.geojson>` |
-| Bitki katsayıları, su–verim ilişkisi | FAO-56, FAO-33, FAO ECOCROP | `src/data/crops.ts` |
+| **Daha az su** | 5 sulama yöntemini (damla, yer altı damla, mini yağmurlama, yağmurlama, salma) seçili ürün ve ilçe için karşılaştırır: sezonluk su (m³/da), salmaya göre tasarruf, FAO-33 ile tahmini verim. FAO-56 su dengesiyle 16 günlük sulama takvimi çıkarır: suyu yalnızca bitki ihtiyaç duyduğunda verir. | AI Danışman sekmesi › Sulama Yöntemleri, Otonom döngü |
+| **Daha az su isteyen ürün** | Aynı ilde 2-3 ürünü su ihtiyacı, iklim dayanıklılığı ve ekim dönemine göre puanlar; daha az su isteyen alternatifi ve tasarruf yüzdesini gösterir. | Karşılaştır sekmesi, harita üstü göstergeler |
+| **İklime uyum (2050)** | Bugün ↔ 2050 haritası; sıcaklık/yağış kaydırıcılarıyla "ya şöyle olursa?" senaryosu; risk altına giren ve dayanıklı kalan ürünler. | Haritadaki Bugün / 2050 düğmesi, Su, Risk & 2050 sekmesi |
+| **Doğru zamanda, doğru miktarda girdi** | Azot ihtiyacını toprak ve hedef verime göre hesaplar (gübre fazlası = yeraltı suyu kirliliği); ilaçlama, gübreleme, hasat ve budama için 48 saatlik hava penceresi verir; 11 tarımsal risk (mantar, kök çürümesi, zararlı, dolu, erozyon, tuzluluk, su baskını vb.). | Risk kartı, gübre planı |
+| **Gıda güvenliği** | İlde ne yetiştiğini (TÜİK) ve Türkiye'nin ithal ettiği ürünlerden hangilerinin o ilde yetişebileceğini gösterir. | "Şimdi ne ekilir?", ithalat tablosu |
 
-Bir servis cevap vermezse son başarılı veri kullanılır ve arayüzde "Önbellek" yazar. İl ve ilçe iklimi, 10 yıllık geçmiş, sınırlar ve NASA uydu altlığı uygulamayla gelir; internet yokken harita ve analizler çalışır (canlı hava ve tahmin son kayıttan, yapay zekâ kural tabanlı).
+<p align="center"><img src="docs/screenshots/03-sulama.png" alt="Sulama yöntemleri karşılaştırması" width="900"></p>
+<p align="center"><i>Konya, şeker pancarı: 5 sulama yönteminin verim ve su tüketimi. Yer altı damla sulama salmaya göre %47 daha az su kullanıyor.</i></p>
 
-**Yapay zekâ sayı denetimi:** Sohbet cevaplarındaki sayılar, modele gönderilen uygulama verisiyle otomatik karşılaştırılır (`src/modules/numberCheck.ts`). Cevabın altında "✓ 5/5 sayı veriyle eşleşti" ya da "⚠ … uygulama verisinde yok" rozeti görünür.
+## 3. Yapay zekâyı nasıl kullanıyor?
 
-## Windows masaüstü uygulaması
+AGRONOVA'da yapay zekâ bir sohbet botu değil, **algıla → hesapla → karar ver → denetle → uygula** döngüsünü çalıştıran bir **otonom ajan**dır.
 
-AGRONOVA, Electron ile paketlenmiş bir Windows uygulamasıdır:
+| Adım | Ne yapar | Kim yapar |
+|---|---|---|
+| **Algıla** | Open-Meteo'dan canlı hava ve 16 günlük tahmin, ET₀, toprak nemi; ISRIC SoilGrids'ten toprak; NASA POWER'dan ilçenin 10 yıllık iklim geçmişi; CMIP6'dan 2050 farkları | Veri servisleri |
+| **Hesapla** | FAO-56 kök bölgesi su dengesi, FAO-33 verim tahmini, azot dengesi, kuraklık indeksi, risk kuralları | Bilimsel motor (deterministik, testli) |
+| **Karar ver** | Dil modeli bütün bu verileri birlikte yorumlar: "Bu hafta sulama yap, şu gün gübre verme çünkü sağanak bekleniyor" gibi **tarihli, gerekçeli ve güven puanlı** kararlar üretir (yapılandırılmış JSON çıktı) | **Yapay zekâ ajanı** (Groq, openai/gpt-oss-120b) |
+| **Denetle** | Güvenlik katmanı: model FAO sınırlarını, azot üst sınırını ve tahmin penceresini aşamaz; mevsim dışı ya da hava verisine aykırı kararlar (ör. sıcaklık düşükken "sıcak stresi") ayıklanır; her düzeltme kayda geçer | Kural katmanı |
+| **Uygula** | 3 otonomi seviyesi: Öneri / Onaylı otonom / Tam otonom (güveni yeterli kararlar otomatik uygulanır) | Çiftçi seçer |
 
-- `AGRONOVA-Kurulum-1.0.0.exe`: kurulum sihirbazı. Masaüstü ve Başlat menüsü kısayolu oluşturur.
-- `AGRONOVA-1.0.0-tasinabilir.exe`: kurulum gerektirmez, çift tıklayınca açılır.
+**Yapay zekânın güvenilir olması için yaptıklarımız**
 
-Uygulamanın veri klasörü eski adla kalır: `%APPDATA%\AGRI BRAIN` (Groq anahtarı, sohbetler ve kayıtlı veri burada; ad değişseydi kaybolurdu).
+- **Sayı uydurmuyor:** Sulama ve gübre miktarları bilimsel formüllerle hesaplanır; model bu sayıları yorumlar, kendisi üretmez.
+- **Sayı denetimi:** Sohbet cevabındaki her sayı, modele gönderilen uygulama verisiyle otomatik karşılaştırılır. Cevabın altında "✓ 5/5 sayı veriyle eşleşti" ya da "⚠ … uygulama verisinde yok" rozeti görünür (`src/modules/numberCheck.ts`).
+- **Şeffaflık:** Her cevapta kullanılan model, süre, modele gönderilen veri alanları ve "Kullanılan Veriler ve Analiz Gerekçesi" bölümü vardır. Karar izi (trace) hangi verinin hangi kararı doğurduğunu gösterir.
+- **Açıklanabilirlik:** Çiftçi kararın nedenini sorabilir ("Neden bu hafta gübre yok?"); cevap ekrandaki gerçek verilere dayanır.
+- **Eksik veriyi söyler:** Uygulamada olmayan bilgi (toprak analizi, fiyat) "eksik veri" olarak modele bildirilir; model bunları uydurmaması için yönlendirilir.
+- **Çevrimdışı da çalışır:** Yapay zekâ bağlantısı yoksa kararlar ve yetiştirme planı aynı veriden kurallarla hazırlanır; harita ve analizler etkilenmez.
 
-Uygulama imzasız olduğu için Windows SmartScreen ilk açılışta uyarı verebilir. "Ek bilgi" ve ardından "Yine de çalıştır" seçilmelidir.
+**Yapay zekâ özellikleri:** otonom karar döngüsü · ekrandaki verileri bilen sohbet danışmanı · il/ilçe ve ürüne özel 8 aşamalı yetiştirme planı (tohumdan satışa) · cevaplarda sayı doğrulama ve karar izi.
 
-### Kod imzalama
+## 4. Yarattığı etki
 
-Kurulum dosyası imzasız olduğu için başka bir bilgisayarda Windows SmartScreen uyarı verir ("Ek bilgi → Yine de çalıştır"). İmzalamak için bir kod imzalama sertifikası (OV/EV ya da Azure Trusted Signing) gerekir; sertifika alındıktan sonra kod değişikliği gerekmez, electron-builder ortam değişkenleriyle otomatik imzalar:
+Aşağıdaki sayılar uygulamanın gerçek veriyle ürettiği **tahminlerdir** (NASA POWER, TÜİK, FAO); tarla ölçümü değildir.
 
-```powershell
-$env:CSC_LINK = "C:yolsertifika.pfx"; $env:CSC_KEY_PASSWORD = "<parola>"; npm run dist:win
-```
+| Örnek | Sonuç |
+|---|---|
+| **Konya, şeker pancarı** (Konya Türkiye üretiminin %32'si) | Net sulama ihtiyacı 580 m³/da. Salma 1.160 m³/da su kullanırken yer altı damla 611 m³/da kullanıyor: **dekar başına ~549 m³, %47 su tasarrufu**, tahmini verim 3.939 → 5.411 kg/da. |
+| **Van, yonca → fiğ** | Ürün değişimiyle **%61 su tasarrufu**; yağmurlama sulamayla dekar başına 542 m³ ek tasarruf. |
+| **Adana › Kozan** | İl merkezinden farklı ilçe iklimi; önümüzdeki 16 günde beklenen yağış, son 10 yılın aynı dönem normalinin %46'sı; son 3 yıl 10 yıllık ortalamadan %17 daha kurak. Kuraklık riski "Kritik": çiftçi bunu ekimden önce görür. |
+| **Türkiye, 2050** | Kritik kuraklıktaki il sayısı 21'den 35'e çıkıyor (Antalya, Balıkesir, Aksaray, Bitlis…). Sistem bu illerde dayanıklı ürünleri bugünden önerir. |
 
-## Geliştirme
+**Ölçeklenince:** Türkiye'de milyonlarca dekar tarla salma yöntemiyle sulanıyor. Yalnızca salmadan damlaya geçen her 1.000 dekar, yukarıdaki Konya örneğine göre bir sezonda **yaklaşık 550.000 m³** su tasarrufu demektir.
+
+**Kimler kullanır?**
+- **Çiftçi:** ilçesine özel sulama, gübre, ilaçlama zamanı ve ürün seçimi.
+- **Kooperatif ve ziraat mühendisi:** bölgedeki ürünleri karşılaştırma, 2050 riskine göre ekim planı.
+- **İl tarım müdürlüğü ve karar vericiler:** Türkiye haritasında su açığı ve kuraklık riski en yüksek iller, ithalat açığı olan ürünlerin yetişebileceği yerler.
+
+<p align="center"><img src="docs/screenshots/02-ilce-gecmis.png" alt="İlçe düzeyinde 10 yıllık iklim geçmişi" width="900"></p>
+<p align="center"><i>Adana › Kozan: ilçenin son 10 yılı (NASA POWER) bugünkü tahminle karşılaştırılıyor; ilde en çok üretilen 4 ürün (TÜİK).</i></p>
+
+<p align="center"><img src="docs/screenshots/04-risk.png" alt="Risk kartı" width="900"></p>
+<p align="center"><i>Van: risk kartı (tarımsal işlemler, bitki sağlığı, diğer riskler) ve gelecek senaryosu. Verisi olmayan risk "Değerlendirilemedi/Uygulanmaz" olarak gösterilir, puan uydurulmaz.</i></p>
+
+## 5. 3 dakikalık demo
+
+Uygulamada üst çubuktaki 🎬 düğmesi **8 adımlı jüri rehberini** açar:
+
+1. **Problem:** Türkiye su dengesi haritası
+2. **2050:** aynı harita 2050 iklimiyle
+3. **Van ve canlı veri:** anlık hava, iklim, TÜİK üretimi
+4. **Yapay zekâ karşılaştırma ve risk**
+5. **İlçe ve 10 yıl:** Adana › Kozan
+6. **Gelecek senaryosu:** +2 °C, %25 daha az yağış
+7. **Sürdürülebilirlik etkisi:** su tasarrufu göstergeleri
+8. **Doğrulanmış yapay zekâ:** sayı denetim rozetli sohbet
+
+## 6. Kurulum ve çalıştırma
+
+**Hazır uygulama (Windows):** `AGRONOVA-Kurulum-1.0.0.exe` (kurulum sihirbazı) veya `AGRONOVA-1.0.0-tasinabilir.exe` (kurulumsuz). Uygulama imzasız olduğu için SmartScreen uyarısında "Ek bilgi → Yine de çalıştır" seçilmelidir.
+
+**Kaynaktan:**
 
 ```bash
 npm install
-npm run dev        # tarayıcıda geliştirme: http://localhost:5173
 npm run app        # masaüstü penceresinde çalıştır
-npm test           # hesap motoru testleri
+npm run dev        # tarayıcıda geliştirme: http://localhost:5173
+npm test           # 225 birim, tutarlılık ve bileşen testi
+npm run test:e2e   # gerçek uygulamada uçtan uca arayüz testi
 npm run dist:win   # release/ klasörüne Windows kurulum dosyası ve taşınabilir exe
 ```
 
-> Windows'ta proje yolu çok uzunsa (260 karakter üstü) kurulum aracı (NSIS) dosyalarını bulamaz. Bu durumda projeyi kısa bir yola taşıyın ya da `subst X: <proje-yolu>` komutuyla kısa bir sürücü harfi atayıp paketlemeyi oradan çalıştırın.
+**Yapay zekâ anahtarı:** Ücretsiz Groq anahtarı (https://console.groq.com/keys) uygulamada ⚙️ Ayarlar › Yapay zekâ bağlantısı'na bir kez girilir. Anahtar Windows şifrelemesiyle (DPAPI) kullanıcı klasöründe saklanır; kaynak koda, loglara, exe'ye ve GitHub'a girmez. Anahtar girilmezse uygulama kural tabanlı modda tam çalışır.
 
-İklim verisini yeniden üretmek için: geoBoundaries'ten `geoBoundaries-TUR-ADM1_simplified.geojson` dosyasını indirip şunu çalıştırın:
+## 7. Gerçek veri kaynakları
 
-```bash
-npm run data -- <dosya-yolu>
-```
+Gerçek ve senaryo verisi arayüzde her yerde ayrı etiketlenir. Veri yoksa değer uydurulmaz, "Veri yok" yazılır.
 
-**Yapay zekâ bağlantısı (Groq):** Masaüstü uygulamasında Groq çağrıları arka plandaki ana süreçten yapılır (`electron/groq.cjs`); arayüz API anahtarını hiç görmez, anahtar kaynak koda, loglara veya exe'ye yazılmaz. Anahtar şu sırayla aranır:
-1. ⚙️ Ayarlar > Yapay zekâ bağlantısı'nda bir kez girilen anahtar (Windows'un şifrelemesiyle kullanıcı klasöründe saklanır)
-2. `GROQ_API_KEY` ortam değişkeni veya `.env` dosyası (geliştirmede proje klasörü, kurulu uygulamada `%APPDATA%AGRI BRAIN.env`; örnek: `.env.example`, `.env` git'e girmez)
+| Veri | Kaynak |
+|---|---|
+| İl bazında bitkisel üretim (204 ürün) | [TÜİK](https://biruni.tuik.gov.tr/medas/) Bitkisel Üretim İstatistikleri, 2023–2024 |
+| Kendine yeterlilik ve ithalat | TÜİK Bitkisel Ürün Denge Tabloları, 2023–2024 |
+| Anlık hava, 16 günlük tahmin, ET₀, toprak nemi | [Open-Meteo](https://open-meteo.com/) (canlı) |
+| İl ve 973 ilçe için 10 yıllık iklim geçmişi (2016–2025) | [NASA POWER](https://power.larc.nasa.gov/) (uygulamayla gelir) |
+| 2050 iklim projeksiyonu | [Dünya Bankası İklim Portalı](https://climateknowledgeportal.worldbank.org/), CMIP6 çok-model medyanı, SSP2-4.5, 2040–2059 |
+| Toprak (kil, kum, organik karbon) | [ISRIC SoilGrids](https://soilgrids.org/) (canlı) |
+| İl ve ilçe sınırları | [geoBoundaries](https://www.geoboundaries.org/) ADM1 / ADM2 (OpenStreetMap) |
+| Uydu altlığı | NASA Blue Marble (kamu malı, çevrimdışı); isteğe bağlı Esri World Imagery |
+| Bitki katsayıları, su–verim ilişkisi | FAO-56, FAO-33, FAO ECOCROP |
+| Ekim takvimi | Tarım ve Orman Bakanlığı / TAGEM rehberleri (3 kış tipi) |
 
-Anahtar: https://console.groq.com/keys. Model yapılandırılabilir: Ayarlar'daki model listesi (anahtarın erişebildiği modeller), sonra `GROQ_MODEL`, yoksa sırayla `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`. Bir model kaldırılırsa listede olmadığı için otomatik olarak sıradakine geçilir. Yapılandırılmış cevaplar (karar, yetiştirme planı) `response_format: json_schema` (strict) ile alınır.
+İklim geçmişi, sınırlar ve uydu altlığı uygulamayla birlikte gelir: internet yokken de harita ve analizler çalışır.
 
-**Ücretsiz plan ve hata yönetimi:** Aynı istek 15 dakika önbellekten cevaplanır, aynı anda giden aynı istekler birleştirilir. 429'da Groq'un `retry-after` süresi dolana kadar yeni istek gönderilmez (sonsuz tekrar yok); dakikalık ve günlük limit ayrı mesajlarla anlatılır. Zaman aşımı 60 sn; 5xx hatalarında bir kez yeniden denenir. Yapay zekâ çalışmazsa yetiştirme planı ve kararlar uygulamanın kendi verisinden kurallarla hazırlanır; harita, hava, su dengesi ve ürün analizleri etkilenmez.
+## 8. Teknik mimari
 
-**Sohbete giden veriler:** seçili il, anlık sıcaklık/hissedilen/nem/yağış/rüzgâr (Open-Meteo), il iklim özeti (NASA POWER), TÜİK üretimi, seçili ürünün uygunluğu, ekim-hasat takvimi ve su dengesi (`src/ai/context.ts`). Uygulamada olmayan veriler (toprak analizi, fiyat) "eksik veri" olarak bildirilir; model bunları uydurmaması için yönlendirilir.
+- **Masaüstü:** Electron (sandbox, contextBridge, katı CSP, `app://` protokolü). Groq çağrıları arka plandaki ana süreçten yapılır; arayüz API anahtarını hiç görmez.
+- **Arayüz:** React 19, TypeScript, Vite, Leaflet.
+- **Karar modülleri** (`src/modules/`): arayüzden bağımsız saf fonksiyonlar. Bütün eşikler tek dosyada: `src/config/agriRules.ts`.
 
-**Halka açık dağıtım:** Bir exe içindeki anahtar gizli tutulamaz. Uygulama herkese dağıtılacaksa anahtarı kendi sunucunuzda tutan bir proxy kurun ve uygulamaya `GROQ_BASE_URL=https://sunucunuz/openai/v1` verin; proxy isteği Groq'a anahtarı ekleyerek iletir.
+| Modül | Görevi |
+|---|---|
+| `cropComparisonService` | 2-3 ürünü su, iklim dayanıklılığı, koşullar ve ekim dönemine göre 0-100 puanlar |
+| `waterDroughtService` | Kuraklık riski (UNEP indeksi), su dengesi, az su isteyen alternatifler |
+| `irrigationAnalysisService` | 5 sulama yöntemi: su tüketimi, tasarruf, FAO-33 verim |
+| `agriRiskService`, `riskCatalogService` | Don, sıcak, sağanak, kuraklık + 11 ek risk; 48 saatlik işlem pencereleri |
+| `historyService` | 10 yıllık geçmiş: tahmin normale göre, aylık don/sıcak/yağış sıklıkları, eğilim |
+| `climateScenarioService` | Bugün / 2050 / şiddetli kuraklık senaryoları |
+| `aiAdvisorService`, `ai/agent.ts` | Yapay zekâ bağlamı, otonom ajan, güvenlik denetimi, karar izi |
+| `numberCheck` | Yapay zekâ cevabındaki sayıların veriyle doğrulanması |
 
-Bağlantı teşhisi (anahtarı yazdırmaz): `node scripts/diag-ai.cjs`
+- **Testler:** 225 Vitest testi (4 katman: birim, veri tutarlılığı, bileşen, yapay zekâ ajanı) + Electron üzerinde uçtan uca arayüz testi. Her push'ta GitHub Actions'ta lint, test ve build çalışır.
+- **Güvenlik:** API anahtarı kaynak kodda, loglarda ve exe'de yok; `.env` git dışında. Groq ücretsiz planı için önbellek, istek birleştirme ve 429 bekleme süresine uyum.
 
-## Karar modülleri
+## 9. Sınırlamalar ve yol haritası
 
-İş mantığı `src/modules/` altında, arayüzden bağımsız saf fonksiyonlardır; arayüz yalnızca `deriveDashboard` çıktısını gösterir. Bütün eşikler, ağırlıklar ve modül anahtarları tek dosyada: `src/config/agriRules.ts`.
+**Sınırlamalar (dürüst değerlendirme):**
+- Verim tahmini Türkiye ortalama verimine ve FAO-33 formülüne dayanır; il bazında kalibre edilmemiştir.
+- İklim uygunluğu yıllık normallerden basitleştirilmiş bir modeldir (ECOCROP yaklaşımı).
+- İlçe iklimi ilçe merkezinin koordinatından alınır; tarla ölçeğinde değildir.
+- 2050 senaryosu bir projeksiyondur, kesin tahmin değildir.
 
-| Modül | Ne yapar | Veri |
-|---|---|---|
-| `cropComparisonService` | 2-3 ürünü su, iklim dayanıklılığı, yetiştirme koşulları ve ekim dönemine göre 0-100 puanlar; kazananı tek cümleyle açıklar, eksik veride kesin sonuç vermez | FAO su tüketimi, NASA POWER, TÜİK, katalog takvimi |
-| `waterDroughtService` | Yağış/ET₀ (UNEP kuraklık indeksi) ile kuraklık riski (DUSUK…KRITIK), su dengesi, daha az su isteyen alternatifler ve tasarruf yüzdesi, KPI şeridi | NASA POWER (Hargreaves ET₀), FAO |
-| `agriRiskService` | Ürünün gelişim evresine göre don, aşırı sıcak, şiddetli yağış, kuraklık ve gelişim baskısı uyarıları; 48 saatlik ilaçlama/gübre/ekim penceresi (UYGUN / DIKKATLI / UYGUN_DEGIL) | Open-Meteo 16 günlük ve saatlik tahmin |
-| `riskCatalogService` | Risk kartının 11 ek riski, 3 grupta: hasat, budama, topraktan gübreleme; mantar, kök çürümesi, zararlı, hastalık gelişimi; dolu, toprak tuzluluğu, erozyon, su baskını. Her riskin kendi kuralı `RULES.riskCatalog` içinde; verisi olmayan risk "Değerlendirilemedi" olarak gösterilir, puan uydurulmaz | Open-Meteo saatlik (nem, yağış, hava kodu, CAPE, model toprak nemi) ve günlük tahmin, ISRIC SoilGrids |
-| `irrigationAnalysisService` | Seçili ürün ve il için 5 sulama yöntemi (damla, yer altı damla, mini yağmurlama, yağmurlama, salma): sezonluk su tüketimi (m³/da), randıman, salmaya göre tasarruf, FAO-33 ile tahmini verim (kg/da), en yüksek verim / en az su / en sürdürülebilir yöntem. Verim katsayısı olmayan üründe kg/da üretilmez. Katsayılar `RULES.irrigation` içinde | NASA POWER yağış ve ET₀, FAO su ihtiyacı, ISRIC SoilGrids, ürün verim tablosu (Türkiye ortalaması) |
-| `climateScenarioService` | Sıcaklık (0…+4 °C) ve yağış (-%40…+%20) kaydırıcıları, Bugün / 2050 (CCKP) / Şiddetli kuraklık ön ayarları; risk altına giren ve dayanıklı ürünler | Mevcut veri + basitleştirilmiş katsayılar (tahmin değil, senaryo) |
-| `aiAdvisorService` | Groq'a yapılandırılmış bağlam (selectedProvince, liveWeather, topCrops, comparisonResult, waterDroughtAnalysis, activeRisks, activeScenario), cevap altında "Kullanılan Veriler ve Analiz Gerekçesi", güven düzeyi, Groq yoksa kural tabanlı cevap, otonom döngünün açıklanabilir adımları | Yukarıdakilerin hepsi |
-
-**Feature flag'ler** (`FEATURES`): cropComparison, waterDrought, agriRisk, sprayWindow, climateScenario, aiAdvisor, kpiStrip, darkMode, demoMode. Kapatılan modülün arayüzü gizlenir ve verisi yapay zekâ bağlamına girmez.
-
-**Arayüz:** il paneli üç sekme (Karşılaştır & Ürünler · Su, Risk & 2050 · AI Danışman & Otonom), haritanın üstünde KPI şeridi, seçili il için amber sınır, 🌙 Sunum (koyu) modu, 🎬 Demo modu (5 adımlı jüri rehberi). Gerçek ve senaryo verisi her yerde ayrı etiketlenir.
-
-## Mimari
-
-```
-src/
-  data/crops.ts        16 ürün: FAO-56 Kc, evre süreleri, FAO-33 Ky, iklim aralıkları (sulama/verim modeli)
-  data/catalog.ts      Ürün kataloğu tipleri (veri: public/data/catalog.json)
-  domain/              İl profili: sınıflandırma (suitability), su dengesi (water), takvim (calendar), seçim durumu (profile) + testler
-  engine/engine.ts     Uygunluk, büyüme evresi, su dengesi, verim, gübre (saf fonksiyonlar)
-  engine/planting.ts   TÜİK üretimi + ekim takvimi + ithalat açığından aylık öneri
-  engine/engine.test.ts
-  services/live.ts     Open-Meteo, SoilGrids, önbellek
-  ai/agent.ts          Otonom döngü: Groq kararı, kural tabanlı yedek, güvenlik denetimi
-  ai/groq.ts           Groq istek gövdesi, model seçenekleri, cevap okuma, Türkçe hata mesajları (testli)
-  ai/context.ts        Sohbete giden ekran verisi ve eksik veri listesi (testli)
-  ai/chatStore.ts      Kayıtlı sohbet geçmişi
-  ai/assistant.ts      Yetiştirme planı ve sohbet
-  components/          Harita (Leaflet), il paneli, grafik, ayarlar
-electron/groq.cjs        Groq bağlantısı: anahtar, model, önbellek, kota koruması
-electron/main.cjs        Masaüstü penceresi, app:// protokolü, güvenlik politikası (CSP)
-scripts/prepare-data.mjs  Gerçek veriden il ve iklim veri setini üretir
-```
-
-Teknolojiler: Electron (Windows masaüstü), React, TypeScript, Vite, Leaflet, Groq API (OpenAI uyumlu Chat Completions, yapılandırılmış JSON çıktı), Vitest.
-
-## Yol haritası
-
+**Yol haritası:**
 - Tarla düzeyinde konum ve parsel sınırı (TKGM)
 - IoT toprak nemi sensörleri ve akıllı vana entegrasyonu (gerçek "uygula" adımı)
-- İl bazında TÜİK verim verisiyle kalibrasyon
 - Uydu NDVI ile bitki sağlığı takibi
 - SMS ve WhatsApp ile çiftçiye uyarı
 - Kooperatif ve il tarım müdürlüğü panosu
+- İl bazında TÜİK verim verisiyle kalibrasyon
 
-## Sınırlamalar
+---
 
-- Verim tahmini Türkiye ortalama verimine ve FAO-33 formülüne dayanır, il bazında kalibre edilmemiştir.
-- İklim uygunluğu yıllık iklim normallerinden basitleştirilmiş bir modeldir (ECOCROP yaklaşımı).
-- İklim ve canlı hava il merkezinin koordinatından alınır (Open-Meteo yer arama, PPLA). NASA POWER hücresi il merkezinden 600 m'den fazla yüksekse sıcaklıklar 3 °C/km ile düzeltilir (Rize, Artvin, Mersin vb.; MGM normallerine göre ayarlandı).
-- Ekim takvimi ilçe düzeyinde değil, üç kış tipine göredir; yerel teyit gerekir.
-- TÜİK'te üretimi olan bir ürün için iklim uygunluğu TÜİK kanıtıyla yükseltilir; basit iklim modeli yalnızca 2050 değişimini ve "yeni fırsat" kontrolünü yapar.
+<sub>Uygulamanın kullanıcı veri klasörü geriye dönük uyumluluk için eski adla kalır: `%APPDATA%\AGRI BRAIN`. İklim verisini yeniden üretme, kod imzalama ve Groq ayrıntıları için `scripts/` klasörüne ve `electron/groq.cjs` dosyasına bakın.</sub>
