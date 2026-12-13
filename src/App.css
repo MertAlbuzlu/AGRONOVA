@@ -461,3 +461,6 @@ label.inline select { width: auto; }
 .top-right { gap: 6px; }
 .top-right > button { font-size: 13px; padding: 5px 9px; }
 @media (max-width: 1500px) { .brand p { display: none; } .layers button, .picker > button { padding: 5px 9px; } }
+
+/* Layer ranking: the two lists stacked, so full province names and values both fit */
+.layerinfo .two-col { grid-template-columns: minmax(0, 1fr); gap: 8px; }
