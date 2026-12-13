@@ -183,15 +183,15 @@ export default function App() {
             onClick={() => { const on = panelTab !== "su"; setPanelTab(on ? "su" : "urunler"); if (on) setLayer("water"); }}>{PANEL_TABS[1][1]}</button>}
           <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? `Groq bağlı · ${aiStatus?.model ?? ""}` : "Groq bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
           {weather && <span className={`live ${weather.cached ? "cached" : ""}`} title="Open-Meteo">{weather.cached ? "Önbellek" : "Canlı"} · {new Date(weather.fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
-          {FEATURES.demoMode && <button className={"ghost" + (demo != null ? " active-demo" : "")} onClick={() => (demo == null ? demoStep(0) : setDemo(null))} aria-pressed={demo != null} title="Jüri demo rehberi">🎬 Demo</button>}
-          {FEATURES.darkMode && <button className="ghost" onClick={() => setDark(!dark)} aria-pressed={dark} title="Koyu / sunum modu">{dark ? "☀️" : "🌙"} Sunum</button>}
+          {FEATURES.demoMode && <button className={"ghost" + (demo != null ? " active-demo" : "")} onClick={() => (demo == null ? demoStep(0) : setDemo(null))} aria-pressed={demo != null} title="Jüri demo rehberi" aria-label="Demo">🎬<span className="lbl"> Demo</span></button>}
+          {FEATURES.darkMode && <button className="ghost" onClick={() => setDark(!dark)} aria-pressed={dark} title="Koyu / sunum modu" aria-label="Sunum modu">{dark ? "☀️" : "🌙"}<span className="lbl"> Sunum</span></button>}
           <button className="ghost" onClick={() => setSettingsOpen(true)} aria-label="Ayarlar">⚙️</button>
         </div>
       </header>
 
       {error && <p className="error banner" role="alert">{error}</p>}
 
-      <main className={`main ${selected != null ? "with-panel" : ""}`}>
+      <main className={`main ${selected != null ? "with-panel" : ""} ${aiOpen ? "ai-open" : ""}`}>
         <div className="mapcol">
           {provinces ? (
             <>{FEATURES.kpiStrip && dashboard.kpis && sel.province && <KpiStrip kpis={dashboard.kpis} province={sel.province} scenario={scenarioDebounced} highlight={demo === 4} />}

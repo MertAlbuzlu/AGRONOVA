@@ -23,7 +23,7 @@ protocol.registerSchemesAsPrivileged([
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1440,
+    width: Number(process.env.AGRI_SMOKE_W) || 1440, // AGRI_SMOKE_W: self-check at another window width
     height: 900,
     minWidth: 960,
     minHeight: 640,

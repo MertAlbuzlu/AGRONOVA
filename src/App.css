@@ -493,3 +493,17 @@ label.inline select { width: auto; }
 /* Türkiye-wide water / risk / 2050 */
 .drought-counts { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
 #turkiye-su h4 { margin: 10px 0 4px; }
+/* AI drawer: the right column takes the drawer's exact width, so the map and the bottom strip end at its edge */
+.main.ai-open { grid-template-columns: minmax(0, 1fr) 520px; }
+.assistant { width: 520px; max-width: 100%; }
+/* Top bar stays on one line: long product names are cut, Demo/Sunum become icons and the brand text hides when space is short */
+.picker > button { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1900px) { .top-right .lbl { display: none; } }
+@media (max-width: 1700px) { .brand p { display: none; } .ilsec { font-size: 0; gap: 0; } .ilsec select { font-size: 13px; width: 150px; } }
+/* Product cards always fit their strip (the strip narrows when the AI drawer opens) */
+.top4-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1200px) { .top4-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.main.ai-open .top4-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1700px) { .main.ai-open .top4-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.t4 { min-width: 0; overflow: hidden; }
+@media (max-width: 2100px) { .brand p { display: none; } }
