@@ -7,6 +7,7 @@ import type { Current, Province } from "../services/live";
 import { compareCrops, type ComparisonResult } from "./cropComparisonService";
 import { lowerWaterAlternatives, sustainabilityKpis, type AlternativesResult, type DroughtAnalysis, type SustainabilityKpis } from "./waterDroughtService";
 import { cropRisks, operationWindows, type HourWeather, type OperationWindow, type RiskReport } from "./agriRiskService";
+import { analyzeIrrigation, type IrrigationAnalysis } from "./irrigationAnalysisService";
 import { assessAllRisks, type RiskAssessment } from "./riskCatalogService";
 import type { AssessedRisk } from "../config/agriRules";
 import { BASE_SCENARIO, runScenario, type Scenario, type ScenarioResult } from "./climateScenarioService";
@@ -38,6 +39,7 @@ export interface Dashboard {
   risks: RiskReport | null;
   spray: OperationWindow | null;
   assessments: Record<AssessedRisk, RiskAssessment> | null; // the 11 grouped risks
+  irrigation: IrrigationAnalysis | null; // irrigation method comparison for the selected crop (today's climate)
   advisor: AdvisorContext;
 }
 
@@ -56,9 +58,10 @@ export function deriveDashboard(i: DashboardInput): Dashboard {
   const risks = sr && f.agriRisk ? cropRisks(baseCrop, i.days, today) : null;
   const spray = p && f.sprayWindow ? operationWindows(i.hours, i.operation, today) : null;
   const assessments = sr && f.agriRisk ? assessAllRisks({ crop: baseCrop, days: i.days, hours: i.hours, soil: i.soil ?? null, today }) : null;
+  const irrigation = sr && f.waterDrought && p ? analyzeIrrigation({ province: p.name, crop: baseCrop, drought: sr.baseDrought, soil: i.soil ?? null }) : null;
   const advisor = buildAdvisorContext({
     province: p?.name ?? null, regime: sr?.profile.regime ?? null, scenarioResult: sr, scenario: i.scenario,
-    weather: i.weather, weatherCached: i.weatherCached, comparison, drought, alternatives, risks, spray,
+    weather: i.weather, weatherCached: i.weatherCached, comparison, drought, alternatives, risks, spray, irrigation,
   });
-  return { ready: !!sr, scenarioResult: sr, drought, comparison, alternatives, kpis, risks, spray, assessments, advisor };
+  return { ready: !!sr, scenarioResult: sr, drought, comparison, alternatives, kpis, risks, spray, assessments, irrigation, advisor };
 }

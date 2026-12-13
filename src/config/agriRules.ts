@@ -106,6 +106,49 @@ export const RULES = {
     floodEfficiency: 0.5, // classic surface irrigation
     dripEfficiency: 0.9,
   },
+  /** Irrigation method comparison (irrigationAnalysisService). Typical design values, not field measurements:
+   *  efficiency = application efficiency (FAO Irrigation & Drainage Paper 24, Brouwer et al. FAO Training Manual 4),
+   *  uniformity = distribution uniformity (share of the applied water that reaches the driest parts of the field). */
+  irrigation: {
+    methods: {
+      damla: {
+        label: "Damla sulama", efficiency: 0.9, uniformity: 0.9,
+        pros: ["Su doğrudan kök bölgesine verilir, buharlaşma ve yüzey akışı azdır", "Gübre suyla birlikte verilebilir", "Yabancı ot ve yaprak hastalığı daha az"],
+        cons: ["Kurulum maliyeti yüksek", "Damlatıcılar tıkanabilir; filtre bakımı gerekir"],
+        fits: "Sıra ekimli sebze, endüstri bitkileri, bağ ve meyve bahçeleri; eğimli ve kumlu arazide de uygundur",
+      },
+      yeraltiDamla: {
+        label: "Yer altı damla sulama", efficiency: 0.95, uniformity: 0.9,
+        pros: ["Yüzeyden buharlaşma neredeyse yok", "Toprak işleme ve hasatta borular zarar görmez", "Uzun ömürlü sistem"],
+        cons: ["Kurulum maliyeti en yüksek yöntem", "Kök girişi ve tıkanma yerden görülmez", "Tuzluluk yüzeyde birikebilir"],
+        fits: "Çok yıllık sıra bitkileri, yonca dışı yem/endüstri bitkileri, bağ ve meyve; düz veya hafif eğimli arazi",
+      },
+      miniYagmurlama: {
+        label: "Mini yağmurlama", efficiency: 0.85, uniformity: 0.85,
+        pros: ["Ağaç altında geniş ıslatma alanı", "Damlaya göre tıkanmaya dayanıklı", "Don koruması için de kullanılabilir"],
+        cons: ["Rüzgârda sapma olur", "Damlaya göre daha çok buharlaşma"],
+        fits: "Meyve ve sert kabuklu bahçeleri (fındık, narenciye, zeytin), kumlu topraklar",
+      },
+      yagmurlama: {
+        label: "Yağmurlama sulama", efficiency: 0.75, uniformity: 0.8,
+        pros: ["Sık ekilen tarla bitkilerine uygun", "Engebeli arazide tesviye gerekmez", "Salmaya göre belirgin su tasarrufu"],
+        cons: ["Rüzgâr ve sıcakta buharlaşma kaybı", "Yaprak ıslandığı için mantar hastalığı riski", "Enerji (pompa basıncı) gerekir"],
+        fits: "Buğday, arpa, yonca, mısır, şeker pancarı gibi tarla bitkileri; hafif ve orta bünyeli topraklar",
+      },
+      salma: {
+        label: "Salma (yüzey) sulama", efficiency: 0.5, uniformity: 0.65,
+        pros: ["Kurulum maliyeti en düşük", "Enerji gerektirmez", "Çeltik için zorunlu yöntem"],
+        cons: ["Suyun yaklaşık yarısı derine sızma ve akışla kaybolur", "Tarlanın her yeri eşit sulanmaz", "Taban suyu yükselmesi ve tuzlanma riski"],
+        fits: "Düz, tesviyeli ve ağır bünyeli (killi) araziler; çeltik",
+      },
+    },
+    reference: "salma", // savings are measured against classic surface irrigation
+    sandySalmaEfficiencyDrop: 0.1, // salma loses more to deep percolation on sandy soil
+    // Narrow-sown crops: drip lines are not practical (uneconomic) for them.
+    closeSownCrops: ["bugday", "arpa", "yulaf", "kanola", "aspir", "kmercimek", "ymercimek", "nohut", "bakla", "bezelye", "ispanak", "yonca", "fig"],
+    floodOnlyCrops: ["celtik"],
+    sustainableYieldTolerancePct: 3, // a method within this % of the best yield counts as "same yield"
+  },
 } as const;
 
 export type OperationType = keyof typeof RULES.operations;

@@ -15,9 +15,10 @@ import type { Dashboard } from "../modules/dashboard";
 import type { Scenario } from "../modules/climateScenarioService";
 import { buildDecisionTrace } from "../modules/aiAdvisorService";
 import { ComparisonPanel, RiskCard, ScenarioSimulator, WaterDroughtCard } from "./DecisionModules";
+import { IrrigationCard } from "./IrrigationCard";
 
-export type PanelTab = "urunler" | "su" | "ai";
-const PANEL_TABS: [PanelTab, string][] = [["urunler", "⚖️ Karşılaştır & Ürünler"], ["su", "💧 Su, Risk & 2050"], ["ai", "🤖 AI Danışman & Otonom"]];
+import { PANEL_TABS, type PanelTab } from "./panelTabs";
+export type { PanelTab };
 export interface ModuleProps {
   dashboard: Dashboard; tab: PanelTab; onTab: (t: PanelTab) => void;
   compareKeys: string[]; onCompareKeys: (k: string[]) => void;
@@ -205,6 +206,8 @@ export default function Panel({ province, current, settings, agri, profile, prod
           </div>
         )}
       </section>
+
+      {FEATURES.waterDrought && <IrrigationCard analysis={m.dashboard.irrigation} apiKey={settings.apiKey} advisor={m.dashboard.advisor} />}
 
       {result && (
         <>

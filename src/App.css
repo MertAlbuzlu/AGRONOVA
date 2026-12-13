@@ -479,3 +479,17 @@ label.inline select { width: auto; }
 .risk-pill.VERI_YOK, .risk-pill.UYGULANMAZ { background: var(--line); color: var(--muted); }
 /* Map credit: no white strip; only the tile provider's required credit, small and transparent */
 .leaflet-container .leaflet-control-attribution { background: transparent; box-shadow: none; color: rgba(255, 255, 255, 0.75); font-size: 9px; padding: 0 4px; text-shadow: 0 0 2px #000; }
+/* Irrigation methods card */
+.hbars { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.hbar { display: grid; grid-template-columns: 128px minmax(0, 1fr) 84px; gap: 8px; align-items: center; font-size: 12px; }
+.hbar.dim { opacity: 0.45; }
+.hbar-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hbar-v { text-align: right; white-space: nowrap; font-weight: 600; }
+.irr-cards { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.irr { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--card); }
+.irr.rec { border-color: var(--primary); background: var(--ok-bg); } .irr.dim { opacity: 0.7; }
+.irr summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.irr-sum { flex-basis: 100%; } .irr p { margin: 4px 0 0; }
+.irr-ai { margin: 8px 0; } .irr-ai-text { margin-top: 8px; border: 1px solid var(--ai); background: var(--ai-bg); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+/* Türkiye-wide water / risk / 2050 */
+.drought-counts { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+#turkiye-su h4 { margin: 10px 0 4px; }

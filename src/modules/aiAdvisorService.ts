@@ -6,6 +6,7 @@ import type { Current } from "../services/live";
 import type { ComparisonResult } from "./cropComparisonService";
 import { DROUGHT_LABEL, type AlternativesResult, type DroughtAnalysis } from "./waterDroughtService";
 import { RISK_LABEL, type OperationWindow, type RiskReport } from "./agriRiskService";
+import { irrigationContext, type IrrigationAnalysis, type IrrigationContext } from "./irrigationAnalysisService";
 import { isBase, type Scenario, type ScenarioResult } from "./climateScenarioService";
 
 export interface AdvisorContext {
@@ -17,6 +18,7 @@ export interface AdvisorContext {
   activeRisks: { tur: string; seviye: string; urun: string; evre: string; kosul: string; onlem: string }[];
   operationWindow: { ozet: string } | null;
   activeScenario: { sicaklikDegisimi_C: number; yagisDegisimi_yuzde: number; not: string; senaryoIklimi: { ortSicaklik_C: number; yillikYagis_mm: number; suDengesi_mm_yil: number; kuraklikRiski: string; sicakGun35: number }; riskAltindakiler: string[]; dayanikliAlternatifler: string[] } | null;
+  irrigationAnalysis: IrrigationContext | null; // irrigation method comparison (water, savings, estimated yield)
   eksikVeriler: string[];
 }
 
@@ -32,6 +34,7 @@ export interface AdvisorInput {
   alternatives: AlternativesResult | null;
   risks: RiskReport | null;
   spray: OperationWindow | null;
+  irrigation?: IrrigationAnalysis | null;
 }
 
 export function buildAdvisorContext(i: AdvisorInput): AdvisorContext {
@@ -71,6 +74,7 @@ export function buildAdvisorContext(i: AdvisorInput): AdvisorContext {
       senaryoIklimi: { ortSicaklik_C: sr!.climate.meanTemp, yillikYagis_mm: sr!.climate.annualPrecip, suDengesi_mm_yil: sr!.drought.waterBalance, kuraklikRiski: DROUGHT_LABEL[sr!.drought.droughtRiskLevel], sicakGun35: sr!.climate.hotDays },
       riskAltindakiler: sr.atRisk.map((d) => `${d.name} (${d.delta})`), dayanikliAlternatifler: sr.resilient.map((d) => `${d.name} (${d.scenario}/100)`),
     } : null,
+    irrigationAnalysis: i.irrigation ? irrigationContext(i.irrigation) : null,
     eksikVeriler: missing,
   };
 }
@@ -110,6 +114,7 @@ export function evidenceFrom(ctx: AdvisorContext): Evidence {
     const d = ctx.waterDroughtAnalysis;
     crops.push(`Kuraklık riski ${d.kuraklikRiski.toLocaleLowerCase("tr")}, iklimsel su dengesi ${d.suDengesi_mm_yil} mm/yıl`);
   }
+  if (ctx.irrigationAnalysis) { sources.add("AGRI BRAIN sulama hesabı (FAO-33, tahmini)"); crops.push(`Sulama: ${ctx.irrigationAnalysis.oneriGerekcesi}`); }
   ctx.activeRisks.forEach((r) => risks.push(`${r.tur} (${r.seviye}) – ${r.urun}, ${r.evre}: ${r.kosul}`));
   if (ctx.activeRisks.length || ctx.operationWindow) sources.add("Open-Meteo tahmin");
   if (ctx.operationWindow) risks.push(ctx.operationWindow.ozet);
@@ -134,6 +139,13 @@ export function ruleBasedAnswer(question: string, ctx: AdvisorContext): string {
   if (has(question, /hangi verilere|neye göre|gerekçe|kanıt|kaynak/)) {
     const e = evidenceFrom(ctx);
     return [`${il} için kullanılan veriler:`, ...[...e.weather, ...e.crops, ...e.risks].map((x) => `* ${x}`), `Kaynaklar: ${e.sources.join(", ")}.`].join("\n");
+  }
+  const irr = ctx.irrigationAnalysis;
+  if (irr && has(question, /sulama|damla|yağmurlama|salma/)) {
+    const ok = irr.yontemler.filter((y) => y.uygun);
+    return [`${irr.il} – ${irr.urun}: sezonluk net sulama ihtiyacı ${irr.netSulamaIhtiyaci_m3_da} m³/da.`,
+      ...ok.map((y) => `* **${y.yontem}**: ${y.suTuketimi_m3_da} m³/da, salmaya göre %${y.salmayaGoreTasarruf_yuzde} tasarruf${y.tahminiVerim_kg_da != null ? `, tahmini ${y.tahminiVerim_kg_da} kg/da` : ""}`),
+      irr.oneriGerekcesi, ok.some((y) => y.tahminiVerim_kg_da != null) ? irr.uyari : "Bu ürün için verim tahmini yapılamıyor (verim katsayısı ve il verimi yok)."].join("\n");
   }
   if (has(question, /su ihtiyac|az su|daha az su|kurak|su tasarruf/)) {
     const d = ctx.waterDroughtAnalysis;
@@ -163,6 +175,7 @@ const ADVISOR_RULES = `
 
 Ek kurallar (AGRI BRAIN analiz modülleri):
 - 'comparisonResult', 'waterDroughtAnalysis', 'activeRisks', 'operationWindow' ve 'activeScenario' uygulamanın kendi hesaplarıdır; ürün önerisi, su ve risk sorularında bunları kullan.
+- Sulama yöntemi sorularında 'irrigationAnalysis' içindeki sayıları aynen kullan; hasat miktarı (kg/dekar) veya su tasarrufu uydurma. tahminiVerim_kg_da null ise verim tahmini yapılamadığını, eksik verileri ve güven düzeyini söyle. Verimin toprak, gübre, çeşit, hastalık, iklim ve uygulama kalitesine de bağlı olduğunu belirt.
 - 'activeScenario' varsa sonuçların senaryo hesabı olduğunu, kesin tahmin olmadığını belirt.
 - Cevabının en son satırına yalnızca şunu yaz: "GÜVEN: yüksek", "GÜVEN: orta" veya "GÜVEN: düşük" (verilerin soruyu ne kadar karşıladığına göre).`;
 

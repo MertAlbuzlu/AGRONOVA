@@ -98,3 +98,14 @@ export function sustainabilityKpis(alt: AlternativesResult, resilience: number |
         : { value: flood! - drip!, display: `${(flood! - drip!).toLocaleString("tr-TR")} m³/ha`, label: "Sulama optimizasyonu", note: `Damla sulamayla salmaya göre tasarruf (${drip!.toLocaleString("tr-TR")} yerine ${flood!.toLocaleString("tr-TR")})`, estimated: true },
   };
 }
+
+/** Türkiye-wide view of the 81 provinces: drought levels today and the 2050 change (precipitation, hot days). */
+export function nationalOverview(list: { name: string; climate: { now: ClimateSummary; y2050: ClimateSummary } | null }[]) {
+  const rows = list.filter((p) => p.climate).map((p) => {
+    const n = p.climate!.now, f = p.climate!.y2050, d = analyzeDrought(n);
+    return { name: p.name, level: d.droughtRiskLevel, aridity: d.aridityIndex, precipChangePct: n.annualPrecip > 0 ? Math.round((f.annualPrecip / n.annualPrecip - 1) * 100) : 0, hotDaysChange: f.hotDays - n.hotDays };
+  });
+  const counts = Object.fromEntries(ORDER.map((l) => [l, rows.filter((r) => r.level === l).length])) as Record<DroughtRiskLevel, number>;
+  const top = <T,>(xs: T[], by: (x: T) => number) => [...xs].sort((a, b) => by(a) - by(b)).slice(0, 5);
+  return { provinces: rows.length, counts, driest: top(rows, (r) => r.aridity), precipDrop: top(rows, (r) => r.precipChangePct), hotRise: top(rows, (r) => -r.hotDaysChange) };
+}

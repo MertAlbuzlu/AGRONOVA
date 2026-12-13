@@ -1,6 +1,8 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useState, useRef } from "react";
 import MapView from "./components/MapView";
-import Panel, { type PanelTab } from "./components/Panel";
+import Panel from "./components/Panel";
+import { PANEL_TABS, type PanelTab } from "./components/panelTabs";
+import TurkeyOverview from "./components/TurkeyOverview";
 import SettingsDialog, { loadSettings } from "./components/SettingsDialog";
 import { currentWeather, forecast, hourly48, soil as fetchSoil, loadAgri, loadProvinces, type Current, type Live, type Province } from "./services/live";
 import { FEATURES, RULES, type OperationType } from "./config/agriRules";
@@ -176,6 +178,9 @@ export default function App() {
           <ProductPicker agri={agri} value={productSel} active={layer === "urun"} onPick={pickProduct} onClear={() => { setLayer(lastWeather.current); setProductSel(null); }} />
         </nav>
         <div className="top-right">
+          {/* Türkiye view only: the "Su, Risk & 2050" tab sits here; with a province selected it lives in the panel tabs (same panelTab state). */}
+          {selected == null && <button className={"ghost" + (panelTab === "su" ? " active-demo" : "")} aria-pressed={panelTab === "su"}
+            onClick={() => { const on = panelTab !== "su"; setPanelTab(on ? "su" : "urunler"); if (on) setLayer("water"); }}>{PANEL_TABS[1][1]}</button>}
           <button className={`ai-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen(!aiOpen)} title={aiKey ? `Groq bağlı · ${aiStatus?.model ?? ""}` : "Groq bağlı değil"}>🤖 Yapay zekâ <i className={`dot ${aiKey ? "on" : "off"}`} /></button>
           {weather && <span className={`live ${weather.cached ? "cached" : ""}`} title="Open-Meteo">{weather.cached ? "Önbellek" : "Canlı"} · {new Date(weather.fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
           {FEATURES.demoMode && <button className={"ghost" + (demo != null ? " active-demo" : "")} onClick={() => (demo == null ? demoStep(0) : setDemo(null))} aria-pressed={demo != null} title="Jüri demo rehberi">🎬 Demo</button>}
@@ -206,6 +211,7 @@ export default function App() {
         ) : (
           <aside className="panel intro">
             <h2>Türkiye tarım haritası</h2>
+            {panelTab === "su" && <TurkeyOverview provinces={provinces ?? []} onSelect={(n) => setSelected(provinces!.findIndex((p) => p.name === n))} />}
             <p>Bir il seçin: o ilde en çok ne üretildiğini, neyin yetişip yetişmediğini ve ne zaman ekilip hasat edildiğini görün. Üstteki <b>Ürünler</b> menüsüyle bir ürünün hangi illerde yetiştiğini haritada görebilirsiniz.</p>
             {layerInfo}
             {agri && <section className="card"><ImportGap agri={agri} /></section>}
