@@ -214,7 +214,7 @@ export default function App() {
             {panelTab === "su" && <TurkeyOverview provinces={provinces ?? []} onSelect={(n) => setSelected(provinces!.findIndex((p) => p.name === n))} />}
             <p>Bir il seçin: o ilde en çok ne üretildiğini, neyin yetişip yetişmediğini ve ne zaman ekilip hasat edildiğini görün. Üstteki <b>Ürünler</b> menüsüyle bir ürünün hangi illerde yetiştiğini haritada görebilirsiniz.</p>
             {layerInfo}
-            {agri && <section className="card"><ImportGap agri={agri} /></section>}
+            {agri && panelTab !== "su" && <section className="card"><ImportGap agri={agri} /></section>} {/* the import table is not part of the water / risk / 2050 view */}
             <p className="muted small">Kaynaklar: TÜİK, Open-Meteo, NASA POWER, Dünya Bankası, ISRIC SoilGrids, FAO, geoBoundaries/OSM, Esri.</p>
           </aside>
         )}
