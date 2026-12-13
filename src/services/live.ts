@@ -1,8 +1,12 @@
 // Live data: Open-Meteo (weather, ET0, soil moisture) and ISRIC SoilGrids (soil texture, organic carbon).
 // Every fetch keeps its last good result in localStorage so a demo survives a network outage.
 import { DEFAULT_SOIL, textureOf, type ClimateSummary, type DayWeather, type Soil } from "../engine/engine";
+import type { ClimateHistory } from "../modules/historyService";
+import { climateFromDaily, type Day } from "../domain/climateStats";
 
-export interface Province { id: number; name: string; iso: string; lat: number; lon: number; climate: { now: ClimateSummary; y2050: ClimateSummary } | null }
+export interface Province { id: number; name: string; iso: string; lat: number; lon: number; climate: { now: ClimateSummary; y2050: ClimateSummary } | null; history?: ClimateHistory }
+/** CMIP6 monthly change to 2040–2059 (added °C to Tmax/Tmin, precipitation ratio), January first. */
+export interface MonthDelta { dx: number; dn: number; pr: number }
 export interface Current { temp: number; feels: number; humidity: number; wind: number; precip: number; code: number }
 export interface Live<T> { data: T; fetchedAt: string; cached: boolean }
 
@@ -20,7 +24,7 @@ async function cachedFetch<T>(key: string, url: string, map: (j: any) => T, time
   }
 }
 
-export async function loadProvinces(): Promise<{ provinces: Province[]; source: string; generated: string }> {
+export async function loadProvinces(): Promise<{ provinces: Province[]; source: string; generated: string; cmip6Deltas: MonthDelta[] }> {
   const res = await fetch(`${import.meta.env.BASE_URL}data/provinces.json`);
   return res.json();
 }
@@ -31,10 +35,11 @@ export async function loadAgri(): Promise<import("../engine/planting").AgriData>
   return { ...agri, catalog: catalog.crops, groups: catalog.groups };
 }
 
-export function currentWeather(ps: Province[]) {
+/** Current weather for many points in one request (provinces, or one province's districts). */
+export function currentWeather(ps: { lat: number; lon: number }[], key = "om-current") {
   const lat = ps.map((p) => p.lat).join(","), lon = ps.map((p) => p.lon).join(",");
   return cachedFetch<Current[]>(
-    "om-current",
+    key,
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,precipitation,weather_code&timezone=Europe%2FIstanbul`,
     (j) => (Array.isArray(j) ? j : [j]).map((x: any) => ({
       temp: x.current.temperature_2m, feels: x.current.apparent_temperature, humidity: x.current.relative_humidity_2m,
@@ -106,4 +111,37 @@ export function weatherText(code: number) {
   if (code <= 82) return "Sağanak";
   if (code <= 86) return "Kar sağanağı";
   return "Gök gürültülü";
+}
+
+// ---------- Districts (ilçe) ----------
+export interface District { id: number; name: string; pid: number; province: string; lat: number; lon: number }
+export type DistrictFeature = GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon, District>;
+let districtFile: Promise<DistrictFeature[]> | null = null;
+/** geoBoundaries TUR ADM2 (973 districts); loaded once, on the first province selection. */
+export function loadDistricts(): Promise<DistrictFeature[]> {
+  districtFile ??= fetch(`${import.meta.env.BASE_URL}data/districts.geojson`).then((r) => { if (!r.ok) throw new Error("districts"); return r.json(); }).then((fc) => fc.features);
+  districtFile.catch(() => { districtFile = null; }); // allow a retry after a failure
+  return districtFile;
+}
+
+export interface DistrictClimate { climate: { now: ClimateSummary; y2050: ClimateSummary }; history: ClimateHistory }
+/** 10 years (2016–2025) of daily ERA5 reanalysis at the district centre (Open-Meteo archive), summarised like the provinces.
+ *  Only the small summary is cached, so a district opened once also works offline. */
+export function districtClimate(d: District, deltas: MonthDelta[]) {
+  return cachedFetch<DistrictClimate>(
+    `oma10-${d.id}`,
+    `https://archive-api.open-meteo.com/v1/archive?latitude=${d.lat}&longitude=${d.lon}&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Europe%2FIstanbul`,
+    (j) => {
+      const days: Day[] = [];
+      j.daily.time.forEach((t: string, i: number) => {
+        const tx = j.daily.temperature_2m_max[i], tn = j.daily.temperature_2m_min[i], p = j.daily.precipitation_sum[i];
+        if (tx == null || tn == null || p == null) return; // missing day
+        const date = new Date(t + "T00:00:00Z");
+        days.push({ year: date.getUTCFullYear(), month: date.getUTCMonth(), doy: Math.floor((date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 0)) / 864e5), tx, tn, p });
+      });
+      if (days.length < 3000) throw new Error("ilçe iklim verisi eksik");
+      return climateFromDaily(days, d.lat, deltas);
+    },
+    20000
+  );
 }

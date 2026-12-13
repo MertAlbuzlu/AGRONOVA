@@ -1,10 +1,10 @@
-// Leaflet map of the 81 provinces over satellite imagery. Colours, legend and tooltip line come from the caller
+// Leaflet map of the 81 provinces over satellite imagery, with the selected province's districts drawn on top. Colours, legend and tooltip line come from the caller
 // (see map/layers.ts), so the map knows nothing about weather or crops.
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Legend } from "../map/layers";
-import { weatherText, type Current, type Province } from "../services/live";
+import { weatherText, type Current, type DistrictFeature, type Province } from "../services/live";
 
 const SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -17,15 +17,22 @@ interface Props {
   tooltipLines: (id: number) => string[]; // plain-text lines for the active layer
   selected: number | null;
   onSelect: (id: number) => void;
+  // Districts of the selected province (null: none shown). Fill null = transparent (province colour shows through).
+  districts?: DistrictFeature[] | null;
+  districtFill?: (id: number) => string | null;
+  districtCurrent?: (id: number) => Current | null;
+  selectedDistrict?: number | null;
+  onDistrict?: (id: number) => void;
 }
 
-export default function MapView({ provinces, current, fill, legend, tooltipLines, selected, onSelect }: Props) {
+export default function MapView({ provinces, current, fill, legend, tooltipLines, selected, onSelect, districts = null, districtFill, districtCurrent, selectedDistrict = null, onDistrict }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const geo = useRef<L.GeoJSON | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const home = useRef<L.LatLngBounds | null>(null);
-  const props = useRef({ provinces, current, fill, tooltipLines, selected, onSelect });
-  props.current = { provinces, current, fill, tooltipLines, selected, onSelect };
+  const dLayer = useRef<L.GeoJSON | null>(null);
+  const props = useRef({ provinces, current, fill, tooltipLines, selected, onSelect, districtFill, districtCurrent, selectedDistrict, onDistrict });
+  props.current = { provinces, current, fill, tooltipLines, selected, onSelect, districtFill, districtCurrent, selectedDistrict, onDistrict };
 
   const style = (id: number): L.PathOptions => {
     const sel = props.current.selected === id;
@@ -33,6 +40,17 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
     // Selected province: bright amber outline over a dark halo-like weight; others fade slightly so it stands out.
     return { fillColor: props.current.fill(id), fillOpacity: sel ? 0.85 : any ? 0.55 : 0.72, color: sel ? "#ffb300" : "#ffffff", weight: sel ? 4.5 : 0.9, opacity: 1 };
   };
+
+  const dStyle = (id: number): L.PathOptions => {
+    const sel = props.current.selectedDistrict === id, c = props.current.districtFill?.(id) ?? null;
+    return { fillColor: c ?? "#000000", fillOpacity: c ? (sel ? 0.9 : 0.78) : sel ? 0.15 : 0, color: sel ? "#ffb300" : "#ffffff", weight: sel ? 3.5 : 1, opacity: sel ? 1 : 0.85, dashArray: sel ? undefined : "3 3" };
+  };
+  const weatherHtml = (c: Current | null | undefined) => c
+    ? `<div class="tt-row"><b>${c.temp.toFixed(1)}°C</b> · ${weatherText(c.code)}</div>
+       <div class="tt-grid"><span>Hissedilen</span><b>${c.feels.toFixed(1)}°C</b><span>Nem</span><b>%${c.humidity}</b><span>Rüzgâr</span><b>${c.wind} km/s</b><span>Yağış</span><b>${c.precip} mm</b></div>`
+    : `<div class="tt-row">Hava verisi yükleniyor…</div>`;
+  const dTooltip = (f: DistrictFeature) =>
+    `<div class="tt"><div class="tt-title">${esc(f.properties.name)} <span class="tt-sub-title">${esc(f.properties.province)}</span></div>${weatherHtml(props.current.districtCurrent?.(f.properties.id))}<div class="tt-hint">İlçenin 10 yıllık iklimi için tıklayın</div></div>`;
 
   const tooltip = (id: number) => {
     const { provinces: ps, current: cs, tooltipLines: lines } = props.current;
@@ -82,6 +100,37 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
     });
   }, [fill, selected]);
 
+  // District layer: rebuilt when the province (and so its district list) changes.
+  useEffect(() => {
+    const map = mapRef.current;
+    dLayer.current?.remove(); dLayer.current = null;
+    if (!map || !districts?.length) return;
+    dLayer.current = L.geoJSON({ type: "FeatureCollection", features: districts } as GeoJSON.FeatureCollection, {
+      style: (f) => dStyle(f!.properties.id),
+      onEachFeature: (f, layer) => {
+        const id = f.properties.id as number;
+        layer.bindTooltip(() => dTooltip(f as DistrictFeature), { sticky: true, direction: "auto", className: "tt-wrap", opacity: 1 });
+        layer.on({
+          mouseover: (e) => (e.target as L.Path).setStyle({ weight: 2.5, color: "#111111", dashArray: undefined }).bringToFront(),
+          mouseout: (e) => (e.target as L.Path).setStyle(dStyle(id)),
+          click: () => props.current.onDistrict?.(id),
+        });
+      },
+    }).addTo(map);
+  }, [districts]);
+  useEffect(() => {
+    dLayer.current?.eachLayer((l) => { const p = l as L.Path & { feature: GeoJSON.Feature }; p.setStyle(dStyle(p.feature.properties!.id)); });
+  }, [districtFill, selectedDistrict, districtCurrent]);
+  // Zoom to the selected district; back to its province when the district is cleared.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !dLayer.current) return;
+    let target: L.LatLngBounds | null = null;
+    if (selectedDistrict != null) dLayer.current.eachLayer((l) => { if ((l as L.Polygon & { feature: GeoJSON.Feature }).feature.properties!.id === selectedDistrict) target = (l as L.Polygon).getBounds(); });
+    else target = dLayer.current.getBounds();
+    if (target) map.flyToBounds(target, { padding: [40, 40], maxZoom: selectedDistrict != null ? 9 : 7.5, duration: 0.6 });
+  }, [selectedDistrict]);
+
   // Zoom to the selected province (from the map, the dropdown or a list); back to Türkiye when cleared.
   useEffect(() => {
     const map = mapRef.current;
@@ -91,7 +140,7 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
       const f = (l as L.Polygon & { feature: GeoJSON.Feature }).feature;
       if (f.properties!.id === selected) target = (l as L.Polygon).getBounds();
     });
-    map.flyToBounds(target ?? home.current, { padding: [40, 40], maxZoom: 7, duration: 0.6 });
+    map.flyToBounds(target ?? home.current, { padding: [40, 40], maxZoom: 7.5, duration: 0.6 });
   }, [selected]);
 
   return (

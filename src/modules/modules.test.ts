@@ -149,8 +149,8 @@ describe("climateScenarioService", () => {
   const van = climateOf("Van");
   it("applies the shifts to the climate", () => {
     const c = applyScenario(van.now, { dT: 2.5, dP: -30 });
-    expect(c.annualPrecip).toBe(Math.round(440 * 0.7));
-    expect(c.absMin).toBe(-21.5);
+    expect(c.annualPrecip).toBe(Math.round(van.now.annualPrecip * 0.7));
+    expect(c.absMin).toBe(+(van.now.absMin + 2.5).toFixed(1));
     expect(c.annualEt0).toBeGreaterThan(van.now.annualEt0!);
     expect(c.hotDays).toBe(Math.round(2.5 * RULES.scenario.hotDaysPerDegree));
   });
@@ -178,8 +178,8 @@ describe("climateScenarioService", () => {
     expect(s.atRisk).toEqual([]);
     expect(Object.keys(s.scores).every((k) => s.scores[k].overall === s.baseScores[k].overall)).toBe(true);
     const p = presets(van).find((x) => x.id === "y2050")!;
-    expect(p.scenario.dT).toBe(2); // 11.0 → 12.8 °C, snapped to 0.5 steps
-    expect(p.scenario.dP).toBe(0); // 440 → 437 mm
+    expect(p.scenario.dT).toBe(1.5); // 10.8 → 12.5 °C (2016–2025 base), snapped to 0.5 steps
+    expect(p.scenario.dP).toBe(0); // 433 → 430 mm
   });
 });
 

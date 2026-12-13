@@ -84,7 +84,9 @@ describe("aiAdvisorService", () => {
     const t = buildDecisionTrace({ province: "Van", weather, drought: d.drought, comparison: d.comparison, alternatives: d.alternatives, risks: d.risks, mode: "kural", decisions: 4 });
     expect(t).toHaveLength(6);
     expect(t[0]).toBe("Van ilinin anlık sıcaklık (-4.2 °C) ve nem (%71) verileri alındı (Open-Meteo).");
-    expect(t[1]).toMatch(/440 mm\/yıl.*-458 mm\/yıl.*yüksek/);
+    const vc = prov("Van").climate!.now; // values follow the data file (NASA POWER 2016–2025)
+    expect(t[1]).toContain(`${vc.annualPrecip} mm/yıl`);
+    expect(t[1]).toMatch(/yüksek/);
     expect(t[4]).toMatch(/Arpa.*%38/);
     expect(t[5]).toMatch(/Kural tabanlı motor 4 karar/);
   });
@@ -108,10 +110,10 @@ describe("dashboard integration", () => {
     const hot = deriveDashboard(input({ scenario: { dT: 2, dP: -25 } }));
     expect(hot.drought!.score).toBeGreaterThan(base.drought!.score);
     expect(hot.scenarioResult!.scores.sekerpancari.overall).toBeLessThan(base.scenarioResult!.scores.sekerpancari.overall);
-    expect(hot.advisor.activeScenario).toMatchObject({ sicaklikDegisimi_C: 2, yagisDegisimi_yuzde: -25, senaryoIklimi: { yillikYagis_mm: 330 } });
+    expect(hot.advisor.activeScenario).toMatchObject({ sicaklikDegisimi_C: 2, yagisDegisimi_yuzde: -25, senaryoIklimi: { yillikYagis_mm: Math.round(prov("Van").climate!.now.annualPrecip * 0.75) } });
     // real and simulated data stay apart in the AI context
-    expect(hot.advisor.selectedProvince?.iklim?.yillikYagis_mm).toBe(440);
-    expect(hot.advisor.waterDroughtAnalysis?.yagis_mm).toBe(440);
+    expect(hot.advisor.selectedProvince?.iklim?.yillikYagis_mm).toBe(prov("Van").climate!.now.annualPrecip);
+    expect(hot.advisor.waterDroughtAnalysis?.yagis_mm).toBe(prov("Van").climate!.now.annualPrecip);
     expect(hot.advisor.topCrops).toEqual(base.advisor.topCrops);
     expect(hot.advisor.comparisonResult?.kapsam).toMatch(/senaryo/);
     expect(base.advisor.comparisonResult?.kapsam).toBe("bugünkü iklim");

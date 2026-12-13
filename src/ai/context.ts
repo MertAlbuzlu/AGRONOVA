@@ -77,7 +77,7 @@ function provinceBlock(province: Province, profile: ProvinceProfile | null, w: C
     il: province.name,
     anlikHava: weatherBlock(w, cached),
     ilIklimi: c ? {
-      kaynak: "NASA POWER 2022–2025 ortalaması, il merkezi",
+      kaynak: "NASA POWER 2016–2025 (10 yıl) ortalaması, il merkezi",
       yillikOrtSicaklik_C: round(c.meanTemp), yillikYagis_mm: Math.round(c.annualPrecip),
       yillikDonGunu: c.frostDays, yillikSicakGun_30C_ustu: c.hotDays, kisTipi: profile?.regime ?? null,
     } : null,

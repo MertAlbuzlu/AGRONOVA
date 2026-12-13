@@ -6,11 +6,12 @@ import type { Current } from "../services/live";
 import type { ComparisonResult } from "./cropComparisonService";
 import { DROUGHT_LABEL, type AlternativesResult, type DroughtAnalysis } from "./waterDroughtService";
 import { RISK_LABEL, type OperationWindow, type RiskReport } from "./agriRiskService";
+import { historyContext, type HistoryContext, type HistoryInsight } from "./historyService";
 import { irrigationContext, type IrrigationAnalysis, type IrrigationContext } from "./irrigationAnalysisService";
 import { isBase, type Scenario, type ScenarioResult } from "./climateScenarioService";
 
 export interface AdvisorContext {
-  selectedProvince: { il: string; kisTipi: string | null; iklim: { yillikYagis_mm: number; ortSicaklik_C: number; donGunu: number; sicakGun35: number } | null } | null;
+  selectedProvince: { il: string; ilce?: string | null; iklimKaynagi?: string; kisTipi: string | null; iklim: { yillikYagis_mm: number; ortSicaklik_C: number; donGunu: number; sicakGun35: number } | null } | null;
   liveWeather: { kaynak: string; sicaklik_C: number; hissedilen_C: number; nem_yuzde: number; ruzgar_kmh: number; yagis_mm: number } | null;
   topCrops: { urun: string; skor: number; suIhtiyaci_mm: number; uretim_ton: number }[]; // skor: 0-100 overall suitability, higher is better
   comparisonResult: { kapsam: string; skorAciklamasi: string; kazanan: string | null; gerekce: string; urunler: { urun: string; suIhtiyaci_mm_sezon: number; toplamSkor: number; suVerimliligiSkoru: number; iklimDayanikliligiSkoru: number; kosulUyumuSkoru: number; donemUygunluguSkoru: number }[]; belirsizlik: string[] } | null;
@@ -18,12 +19,14 @@ export interface AdvisorContext {
   activeRisks: { tur: string; seviye: string; urun: string; evre: string; kosul: string; onlem: string }[];
   operationWindow: { ozet: string } | null;
   activeScenario: { sicaklikDegisimi_C: number; yagisDegisimi_yuzde: number; not: string; senaryoIklimi: { ortSicaklik_C: number; yillikYagis_mm: number; suDengesi_mm_yil: number; kuraklikRiski: string; sicakGun35: number }; riskAltindakiler: string[]; dayanikliAlternatifler: string[] } | null;
+  gecmis10Yil: HistoryContext | null; // measured frequencies of the last 10 years and how the forecast compares
   irrigationAnalysis: IrrigationContext | null; // irrigation method comparison (water, savings, estimated yield)
   eksikVeriler: string[];
 }
 
 export interface AdvisorInput {
   province: string | null;
+  district?: string | null;
   regime: string | null;
   scenarioResult: ScenarioResult | null;
   scenario: Scenario;
@@ -35,6 +38,7 @@ export interface AdvisorInput {
   risks: RiskReport | null;
   spray: OperationWindow | null;
   irrigation?: IrrigationAnalysis | null;
+  history?: HistoryInsight | null;
 }
 
 export function buildAdvisorContext(i: AdvisorInput): AdvisorContext {
@@ -51,7 +55,7 @@ export function buildAdvisorContext(i: AdvisorInput): AdvisorContext {
   const ranking = sr ? Object.values(sr.baseScores).filter((s) => s.grows).sort((a, b) => b.overall - a.overall).slice(0, 5) : [];
   const realDrought = sr ? (i.drought ? sr.baseDrought : null) : i.drought;
   return {
-    selectedProvince: i.province ? { il: i.province, kisTipi: i.regime, iklim: c ? { yillikYagis_mm: c.annualPrecip, ortSicaklik_C: c.meanTemp, donGunu: c.frostDays, sicakGun35: c.hotDays } : null } : null,
+    selectedProvince: i.province ? { il: i.province, ilce: i.district ?? null, iklimKaynagi: i.district ? `${i.district} ilçe merkezi, Open-Meteo ERA5 2016–2025 (üretim verisi il geneli, TÜİK)` : "il merkezi, NASA POWER 2016–2025", kisTipi: i.regime, iklim: c ? { yillikYagis_mm: c.annualPrecip, ortSicaklik_C: c.meanTemp, donGunu: c.frostDays, sicakGun35: c.hotDays } : null } : null,
     liveWeather: i.weather ? { kaynak: i.weatherCached ? "Open-Meteo (son kayıt, canlı değil)" : "Open-Meteo (canlı)", sicaklik_C: i.weather.temp, hissedilen_C: i.weather.feels, nem_yuzde: i.weather.humidity, ruzgar_kmh: i.weather.wind, yagis_mm: i.weather.precip } : null,
     topCrops: ranking.map((s) => ({ urun: s.name, skor: s.overall, suIhtiyaci_mm: sr!.baseProfile.productSuitabilityMap[s.key].waterBalance.requirement, uretim_ton: Math.round(sr!.baseProfile.productSuitabilityMap[s.key].localTon) })),
     comparisonResult: i.comparison ? {
@@ -74,6 +78,7 @@ export function buildAdvisorContext(i: AdvisorInput): AdvisorContext {
       senaryoIklimi: { ortSicaklik_C: sr!.climate.meanTemp, yillikYagis_mm: sr!.climate.annualPrecip, suDengesi_mm_yil: sr!.drought.waterBalance, kuraklikRiski: DROUGHT_LABEL[sr!.drought.droughtRiskLevel], sicakGun35: sr!.climate.hotDays },
       riskAltindakiler: sr.atRisk.map((d) => `${d.name} (${d.delta})`), dayanikliAlternatifler: sr.resilient.map((d) => `${d.name} (${d.scenario}/100)`),
     } : null,
+    gecmis10Yil: i.history ? historyContext(i.history) : null,
     irrigationAnalysis: i.irrigation ? irrigationContext(i.irrigation) : null,
     eksikVeriler: missing,
   };
@@ -103,7 +108,7 @@ export function evidenceFrom(ctx: AdvisorContext): Evidence {
     weather.push(`Sıcaklık ${w.sicaklik_C} °C (hissedilen ${w.hissedilen_C} °C), nem %${w.nem_yuzde}, rüzgâr ${w.ruzgar_kmh} km/s, yağış ${w.yagis_mm} mm`);
   }
   if (ctx.selectedProvince?.iklim) {
-    sources.add("NASA POWER iklim özeti (2022–2025)");
+    sources.add("NASA POWER iklim özeti (2016–2025, 10 yıl)");
     const k = ctx.selectedProvince.iklim;
     weather.push(`Yıllık yağış ${k.yillikYagis_mm} mm, ortalama ${k.ortSicaklik_C} °C, ${k.donGunu} don günü`);
   }
@@ -114,6 +119,7 @@ export function evidenceFrom(ctx: AdvisorContext): Evidence {
     const d = ctx.waterDroughtAnalysis;
     crops.push(`Kuraklık riski ${d.kuraklikRiski.toLocaleLowerCase("tr")}, iklimsel su dengesi ${d.suDengesi_mm_yil} mm/yıl`);
   }
+  if (ctx.gecmis10Yil) { sources.add(`Geçmiş 10 yıl ölçümü (${ctx.gecmis10Yil.donem})`); weather.push(...ctx.gecmis10Yil.ozet); }
   if (ctx.irrigationAnalysis) { sources.add("AGRI BRAIN sulama hesabı (FAO-33, tahmini)"); crops.push(`Sulama: ${ctx.irrigationAnalysis.oneriGerekcesi}`); }
   ctx.activeRisks.forEach((r) => risks.push(`${r.tur} (${r.seviye}) – ${r.urun}, ${r.evre}: ${r.kosul}`));
   if (ctx.activeRisks.length || ctx.operationWindow) sources.add("Open-Meteo tahmin");
@@ -139,6 +145,10 @@ export function ruleBasedAnswer(question: string, ctx: AdvisorContext): string {
   if (has(question, /hangi verilere|neye göre|gerekçe|kanıt|kaynak/)) {
     const e = evidenceFrom(ctx);
     return [`${il} için kullanılan veriler:`, ...[...e.weather, ...e.crops, ...e.risks].map((x) => `* ${x}`), `Kaynaklar: ${e.sources.join(", ")}.`].join("\n");
+  }
+  const hist = ctx.gecmis10Yil;
+  if (hist && has(question, /normal mi|geçen yıl|her yıl|olasılı|ihtimal|geçmiş|son 10|10 yıl|eğilim|alışılmış/)) {
+    return [`${il} için son 10 yılın ölçümleri (${hist.donem}):`, ...hist.ozet.map((s) => `* ${s}`)].join("\n");
   }
   const irr = ctx.irrigationAnalysis;
   if (irr && has(question, /sulama|damla|yağmurlama|salma/)) {
@@ -176,6 +186,7 @@ const ADVISOR_RULES = `
 Ek kurallar (AGRI BRAIN analiz modülleri):
 - 'comparisonResult', 'waterDroughtAnalysis', 'activeRisks', 'operationWindow' ve 'activeScenario' uygulamanın kendi hesaplarıdır; ürün önerisi, su ve risk sorularında bunları kullan.
 - Sulama yöntemi sorularında 'irrigationAnalysis' içindeki sayıları aynen kullan; hasat miktarı (kg/dekar) veya su tasarrufu uydurma. tahminiVerim_kg_da null ise verim tahmini yapılamadığını, eksik verileri ve güven düzeyini söyle. Verimin toprak, gübre, çeşit, hastalık, iklim ve uygulama kalitesine de bağlı olduğunu belirt.
+- Olasılık, "normal mi", "her yıl böyle mi" gibi sorularda 'gecmis10Yil' içindeki ölçülmüş sıklıkları ve tahminin normale göre farkını kullan; bunlar geçmişe dayalıdır, kesin tahmin değildir.
 - 'activeScenario' varsa sonuçların senaryo hesabı olduğunu, kesin tahmin olmadığını belirt.
 - Cevabının en son satırına yalnızca şunu yaz: "GÜVEN: yüksek", "GÜVEN: orta" veya "GÜVEN: düşük" (verilerin soruyu ne kadar karşıladığına göre).`;
 

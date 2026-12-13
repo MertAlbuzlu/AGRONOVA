@@ -10,6 +10,7 @@ export const FEATURES = {
   climateScenario: true,
   aiAdvisor: true,
   kpiStrip: true,
+  climateHistory: true, // 10-year history vs today (forecast anomaly, monthly frequencies, trend)
   darkMode: true,
   demoMode: true, // shows the "Demo" button; the guided bar itself starts closed
 } as const;

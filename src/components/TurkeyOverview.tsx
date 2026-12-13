@@ -23,7 +23,7 @@ export default function TurkeyOverview({ provinces, onSelect }: { provinces: Pro
       {list(o.precipDrop, (r) => `%${r.precipChangePct}`)}
       <h4 className="small">2050'de sıcak günü (35 °C+) en çok artan</h4>
       {list(o.hotRise, (r) => `+${r.hotDaysChange} gün`)}
-      <p className="small muted">Kaynak: NASA POWER (2022–2025) ve Dünya Bankası CCKP 2050 projeksiyonu. Bir ile tıklayınca il paneli bu sekmede açılır.</p>
+      <p className="small muted">Kaynak: NASA POWER (2016–2025) ve Dünya Bankası CCKP 2050 projeksiyonu. Bir ile tıklayınca il paneli bu sekmede açılır.</p>
     </section>
   );
 }

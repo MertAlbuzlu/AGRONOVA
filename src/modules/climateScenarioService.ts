@@ -17,7 +17,7 @@ const snap = (v: number, step: number, min: number, max: number) => Math.max(min
 export interface Preset { id: "base" | "y2050" | "drought"; label: string; scenario: Scenario; note: string }
 export function presets(climate: { now: ClimateSummary; y2050: ClimateSummary } | null): Preset[] {
   const s = RULES.scenario;
-  const out: Preset[] = [{ id: "base", label: "Bugün (Baz)", scenario: BASE_SCENARIO, note: "NASA POWER 2022–2025 ortalaması" }];
+  const out: Preset[] = [{ id: "base", label: "Bugün (Baz)", scenario: BASE_SCENARIO, note: "NASA POWER 2016–2025 (10 yıl) ortalaması" }];
   if (climate) {
     const dT = snap(climate.y2050.meanTemp - climate.now.meanTemp, s.temp.step, s.temp.min, s.temp.max);
     const dP = snap(((climate.y2050.annualPrecip - climate.now.annualPrecip) / climate.now.annualPrecip) * 100, s.precip.step, s.precip.min, s.precip.max);

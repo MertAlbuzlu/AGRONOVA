@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CROPS, cropById } from "../data/crops";
 import { forecastYield, planFertilizer, planIrrigation, rankCrops, stageOn, suitability, type IrrigationPlan, type Method } from "../engine/engine";
 import { askAgent, buildContext, decideWithAI, decideWithRules, guard, type Context, type Decision, type Guarded } from "../ai/agent";
-import { forecast, soil, weatherText, type Current, type Province } from "../services/live";
+import { forecast, soil, weatherText, type Current, type District, type Province } from "../services/live";
 import ForecastChart from "./ForecastChart";
 import ChatThread, { nowTime, type ThreadMessage } from "./ChatThread";
 import LocalAgri from "./LocalAgri";
@@ -16,6 +16,7 @@ import type { Scenario } from "../modules/climateScenarioService";
 import { buildDecisionTrace } from "../modules/aiAdvisorService";
 import { ComparisonPanel, RiskCard, ScenarioSimulator, WaterDroughtCard } from "./DecisionModules";
 import { IrrigationCard } from "./IrrigationCard";
+import { HistoryCard } from "./HistoryCard";
 
 import { PANEL_TABS, type PanelTab } from "./panelTabs";
 export type { PanelTab };
@@ -40,7 +41,10 @@ interface LogEntry { time: string; text: string }
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) : "—");
 const TYPE_ICON: Record<Decision["tur"], string> = { sulama: "💧", gübre: "🧪", koruma: "🛡️", ürün: "🌱", izleme: "👁️" };
 
-export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onPlan, layerInfo, onClose, modules: m }: { modules: ModuleProps; onPlan: (cropKey?: string) => void; layerInfo: React.ReactNode; province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
+export interface DistrictInfo { name: string; status: "loading" | "ok" | "error"; error: string | null }
+export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onPlan, layerInfo, onClose, modules: m, district = null, onClearDistrict, districts = null, onDistrict }: {
+  district?: DistrictInfo | null; onClearDistrict?: () => void; districts?: District[] | null; onDistrict?: (id: number | null) => void;
+  modules: ModuleProps; onPlan: (cropKey?: string) => void; layerInfo: React.ReactNode; province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
   const rankedNow = useMemo(() => rankCrops(province.climate.now), [province]);
   const rankedFut = useMemo(() => rankCrops(province.climate.y2050), [province]);
   const [cropId, setCropId] = useState(rankedNow[0].crop.id);
@@ -134,7 +138,19 @@ export default function Panel({ province, current, settings, agri, profile, prod
     <aside className="panel" aria-label={`${province.name} paneli`}>
       <header className="panel-head">
         <div>
-          <h2>{province.name}</h2>
+          <h2>{province.name}{district && <span className="crumb"> › {district.name}</span>}</h2>
+          {districts && districts.length > 0 && (
+            <label className="ilce-sec small">İlçe
+              <select value={districts.find((d) => d.name === district?.name)?.id ?? ""} onChange={(e) => onDistrict?.(e.target.value === "" ? null : Number(e.target.value))}>
+                <option value="">İl geneli (il merkezi)</option>
+                {[...districts].sort((a, b) => a.name.localeCompare(b.name, "tr")).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+              {district && <button className="ghost small" onClick={onClearDistrict}>İl geneline dön</button>}
+            </label>
+          )}
+          {district?.status === "loading" && <p className="small muted">⏳ {district.name} ilçesinin 10 yıllık iklimi yükleniyor (Open-Meteo ERA5)…</p>}
+          {district?.status === "error" && <p className="small bad-text">{district.name} ilçe iklimi alınamadı ({district.error}); il merkezi verisi gösteriliyor.</p>}
+          {district?.status === "ok" && <p className="small muted">İklim, su ve risk hesapları {district.name} ilçe merkezine göre; üretim (TÜİK) il geneli.</p>}
           {current && <p className="muted">{current.temp.toFixed(1)}°C · {weatherText(current.code)} · Nem %{current.humidity} · Rüzgâr {current.wind} km/s</p>}
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Paneli kapat">✕</button>
@@ -160,12 +176,13 @@ export default function Panel({ province, current, settings, agri, profile, prod
       </div>
 
       <div className="ptab" role="tabpanel" hidden={m.tab !== "su"}>
+        {FEATURES.climateHistory && <HistoryCard insight={m.dashboard.history} history={province.history ?? null} place={district?.status === "ok" ? `${province.name} › ${district.name}` : province.name} />}
         {FEATURES.waterDrought && <WaterDroughtCard drought={m.dashboard.drought} alt={m.dashboard.alternatives} scenario={m.scenario} onPick={onSelectProduct} />}
         {(FEATURES.agriRisk || FEATURES.sprayWindow) && <RiskCard report={m.dashboard.risks} spray={m.dashboard.spray} assessments={m.dashboard.assessments} operation={m.operation} onOperation={m.onOperation} cropName={profile && product ? profile.productSuitabilityMap[product]?.crop.name ?? null : null} />}
         {FEATURES.climateScenario ? <ScenarioSimulator climate={province.climate} scenario={m.scenario} onScenario={m.onScenario} result={m.dashboard.scenarioResult} /> : (
 
       <section className="card">
-        <h3>İklim <span className="muted small">(son 4 yıl → 2050 tahmini)</span></h3>
+        <h3>İklim <span className="muted small">(son 10 yıl → 2050 tahmini)</span></h3>
         <div className="climate-grid">
           {([["Ort. sıcaklık", "meanTemp", "°C"], ["Yıllık yağış", "annualPrecip", "mm"], ["Don günü", "frostDays", "gün"], ["35°C+ gün", "hotDays", "gün"]] as const).map(([l, k, u]) => (
             <div key={k} className="metric"><span className="muted small">{l}</span><b>{province.climate.now[k]} {u}</b><span className="small delta">2050: {province.climate.y2050[k]} {u}</span></div>

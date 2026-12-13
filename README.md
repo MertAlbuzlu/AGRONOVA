@@ -40,10 +40,12 @@
 | Kendine yeterlilik (%) ve ithalat (ton) | TÜİK MEDAS Bitkisel Ürün Denge Tabloları, 2023–2024 | `scripts/raw/` + `npm run agri` |
 | Ekim takvimi | Genel Türkiye tarla/bahçe takvimi (Tarım ve Orman Bakanlığı / TAGEM rehberleri), 3 kış tipi | `src/data/catalog.ts` |
 | Anlık hava (81 il), 16 günlük tahmin, ET₀, toprak nemi | [Open-Meteo Forecast API](https://open-meteo.com/) | Canlı, tarayıcıdan |
-| İklim normalleri 2022–2025 (günlük sıcaklık, yağış; ET₀ FAO-56 Hargreaves ile) | [NASA POWER](https://power.larc.nasa.gov/) | `npm run data` ile üretilir |
+| İl iklim normalleri ve 10 yıllık geçmiş 2016–2025 (yıl yıl değerler, ay bazında don/sıcak/yağışlı gün sıklığı, eğilim; ET₀ FAO-56 Hargreaves) | [NASA POWER](https://power.larc.nasa.gov/) | `node scripts/prepare-data.mjs --climate-only` |
+| İlçe iklimi ve 10 yıllık geçmiş 2016–2025 (ilçe merkezi, aynı yöntem) | [Open-Meteo Historical (ERA5)](https://open-meteo.com/en/docs/historical-weather-api) | Canlı, ilçe seçilince; önbelleğe alınır |
 | 2050 iklim projeksiyonu | [Dünya Bankası İklim Portalı](https://climateknowledgeportal.worldbank.org/) CMIP6 çok-model medyanı, SSP2-4.5, 2040–2059 ile 1995–2014 arasındaki aylık fark (delta yöntemi) | `npm run data` ile üretilir |
 | Toprak: kil, kum, organik karbon | [ISRIC SoilGrids](https://soilgrids.org/) | Canlı (veri yoksa varsayılan tınlı toprak) |
-| İl sınırları | [geoBoundaries](https://www.geoboundaries.org/) (OSM, CC BY-SA 2.0) | Tek seferlik |
+| İl sınırları | [geoBoundaries](https://www.geoboundaries.org/) ADM1 (OSM, CC BY-SA 2.0) | Tek seferlik |
+| İlçe sınırları (973 ilçe) | geoBoundaries ADM2 (OpenStreetMap, ODbL 1.0) | `node scripts/build-districts.mjs <ADM2_simplified.geojson>` |
 | Bitki katsayıları, su–verim ilişkisi | FAO-56, FAO-33, FAO ECOCROP | `src/data/crops.ts` |
 
 Bir servis cevap vermezse son başarılı veri kullanılır ve arayüzde "Önbellek" yazar.

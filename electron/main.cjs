@@ -14,7 +14,7 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'", // Leaflet and React set inline styles
   "img-src 'self' data: https://server.arcgisonline.com", // Esri relief / imagery base map tiles
-  "connect-src 'self' https://api.open-meteo.com https://rest.isric.org", // Groq is called from the main process
+  "connect-src 'self' https://api.open-meteo.com https://archive-api.open-meteo.com https://rest.isric.org", // archive: district 10-year climate; Groq is called from the main process
 ].join("; ");
 
 protocol.registerSchemesAsPrivileged([

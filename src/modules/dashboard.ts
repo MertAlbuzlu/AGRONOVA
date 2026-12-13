@@ -7,6 +7,7 @@ import type { Current, Province } from "../services/live";
 import { compareCrops, type ComparisonResult } from "./cropComparisonService";
 import { lowerWaterAlternatives, sustainabilityKpis, type AlternativesResult, type DroughtAnalysis, type SustainabilityKpis } from "./waterDroughtService";
 import { cropRisks, operationWindows, type HourWeather, type OperationWindow, type RiskReport } from "./agriRiskService";
+import { analyzeHistory, type HistoryInsight } from "./historyService";
 import { analyzeIrrigation, type IrrigationAnalysis } from "./irrigationAnalysisService";
 import { assessAllRisks, type RiskAssessment } from "./riskCatalogService";
 import type { AssessedRisk } from "../config/agriRules";
@@ -23,6 +24,8 @@ export interface DashboardInput {
   hours: HourWeather[] | null; // 48-hour hourly forecast
   operation: OperationType;
   soil?: Soil | null; // ISRIC SoilGrids (erosion)
+  historySource?: string;
+  district?: string | null; // open district (its climate is in province.climate) // where province.history comes from (NASA POWER for provinces, Open-Meteo ERA5 for districts)
   weather: Current | null;
   weatherCached?: boolean;
   today?: Date;
@@ -39,6 +42,7 @@ export interface Dashboard {
   risks: RiskReport | null;
   spray: OperationWindow | null;
   assessments: Record<AssessedRisk, RiskAssessment> | null; // the 11 grouped risks
+  history: HistoryInsight | null; // the last 10 years against today
   irrigation: IrrigationAnalysis | null; // irrigation method comparison for the selected crop (today's climate)
   advisor: AdvisorContext;
 }
@@ -61,9 +65,10 @@ export function deriveDashboard(i: DashboardInput): Dashboard {
   const spray = p && f.sprayWindow ? operationWindows(i.hours, i.operation, today) : null;
   const assessments = sr && f.agriRisk ? assessAllRisks({ crop: baseCrop, days: i.days, hours: i.hours, soil: i.soil ?? null, today }) : null;
   const irrigation = sr && f.waterDrought && p ? analyzeIrrigation({ province: p.name, crop: baseCrop, drought: sr.baseDrought, soil: i.soil ?? null }) : null;
+  const history = p?.history && f.climateHistory ? analyzeHistory(p.history, i.days, today, i.historySource ?? "NASA POWER") : null;
   const advisor = buildAdvisorContext({
-    province: p?.name ?? null, regime: sr?.profile.regime ?? null, scenarioResult: sr, scenario: i.scenario,
-    weather: i.weather, weatherCached: i.weatherCached, comparison, drought, alternatives, risks, spray, irrigation,
+    province: p?.name ?? null, district: i.district ?? null, regime: sr?.profile.regime ?? null, scenarioResult: sr, scenario: i.scenario,
+    weather: i.weather, weatherCached: i.weatherCached, comparison, drought, alternatives, risks, spray, irrigation, history,
   });
-  return { ready: !!sr, scenarioResult: sr, drought, comparison, alternatives, kpis, risks, spray, assessments, irrigation, advisor };
+  return { ready: !!sr, scenarioResult: sr, drought, comparison, alternatives, kpis, risks, spray, assessments, irrigation, history, advisor };
 }
