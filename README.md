@@ -6,6 +6,8 @@
 <b>Yapay zekâ ile sürdürülebilir bir gelecek.</b> Türkiye'nin 81 ili ve 973 ilçesi için canlı iklim verisiyle çalışan, çiftçi adına sulama, gübre, ürün seçimi ve 2050 iklim uyumu kararları veren otonom yapay zekâ sistemi.
 </p>
 
+<p align="center"><b>Takım Trinova</b> · Nazlıcan Kirman · Şeyhmus Sümer · Mert Can Albuzlu</p>
+
 <p align="center">
 <a href="https://github.com/MertAlbuzlu/AGRONOVA/actions/workflows/ci.yml"><img src="https://github.com/MertAlbuzlu/AGRONOVA/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
@@ -162,6 +164,14 @@ Gerçek ve senaryo verisi arayüzde her yerde ayrı etiketlenir. Veri yoksa değ
 
 - **Testler:** 225 Vitest testi (4 katman: birim, veri tutarlılığı, bileşen, yapay zekâ ajanı) + Electron üzerinde uçtan uca arayüz testi. Her push'ta GitHub Actions'ta lint, test ve build çalışır.
 - **Güvenlik:** API anahtarı kaynak kodda, loglarda ve exe'de yok; `.env` git dışında. Groq ücretsiz planı için önbellek, istek birleştirme ve 429 bekleme süresine uyum.
+
+## Takım
+
+**Takım Trinova**
+
+- Nazlıcan Kirman
+- Şeyhmus Sümer
+- Mert Can Albuzlu
 
 ## 9. Sınırlamalar ve yol haritası
 
