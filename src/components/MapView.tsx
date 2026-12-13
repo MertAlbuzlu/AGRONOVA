@@ -47,8 +47,10 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
 
   useEffect(() => {
     const map = L.map(el.current!, { zoomControl: true, attributionControl: true, minZoom: 5, maxZoom: 11, zoomSnap: 0.25 });
-    map.attributionControl.setPrefix(false).addAttribution("Sınırlar: geoBoundaries / OSM · Hava: Open-Meteo · İklim: NASA POWER · Üretim: TÜİK");
-    L.tileLayer(SATELLITE, { attribution: "Uydu: Esri, Maxar, Earthstar Geographics", maxZoom: 11, maxNativeZoom: 13 }).addTo(map);
+    // Only the tile provider's required credit stays on the map (small, transparent: .leaflet-control-attribution in App.css).
+    // The data sources (geoBoundaries/OSM, Open-Meteo, NASA POWER, TÜİK) are credited in the "Kaynaklar" line under the map.
+    map.attributionControl.setPrefix(false);
+    L.tileLayer(SATELLITE, { attribution: "© Esri, Maxar, Earthstar Geographics", maxZoom: 11, maxNativeZoom: 13 }).addTo(map);
     let disposed = false; // StrictMode mounts twice: ignore the fetch of a removed map
     fetch(`${import.meta.env.BASE_URL}data/provinces.geojson`).then((r) => r.json()).then((fc) => {
       if (disposed) return;

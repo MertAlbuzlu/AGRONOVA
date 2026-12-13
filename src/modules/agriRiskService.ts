@@ -97,7 +97,8 @@ export function cropRisks(p: ProductSuitability | null, days: DayWeather[] | nul
 }
 
 // ---------- 48-hour operation window ----------
-export interface HourWeather { time: string; temp: number; humidity: number; wind: number; precipProb: number | null; precip: number }
+// code (WMO weather code), cape (J/kg) and soilMoisture (m³/m³, 3–9 cm model) are optional: older cached forecasts lack them.
+export interface HourWeather { time: string; temp: number; humidity: number; wind: number; precipProb: number | null; precip: number; code?: number | null; cape?: number | null; soilMoisture?: number | null }
 export type WindowStatus = "UYGUN" | "DIKKATLI" | "UYGUN_DEGIL";
 export const WINDOW_LABEL: Record<WindowStatus, string> = { UYGUN: "Uygun", DIKKATLI: "Dikkatli", UYGUN_DEGIL: "Uygun değil" };
 
@@ -113,6 +114,7 @@ export function rateHour(h: HourWeather, next: HourWeather[], op: OperationType)
   if (h.temp > o.tempMax || h.temp < o.tempMin) bad.push(`sıcaklık ${Math.round(h.temp)} °C`);
   else if (h.temp > o.tempIdealMax || h.temp < o.tempIdealMin) careful.push(`sıcaklık ${Math.round(h.temp)} °C`);
   if (h.humidity < o.humidityMin) careful.push(`nem %${Math.round(h.humidity)}`);
+  else if (h.humidity > o.humidityMax) careful.push(`nem yüksek (%${Math.round(h.humidity)})`);
   return bad.length ? { status: "UYGUN_DEGIL", reasons: bad } : careful.length ? { status: "DIKKATLI", reasons: careful } : { status: "UYGUN", reasons: [] };
 }
 

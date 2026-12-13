@@ -464,3 +464,18 @@ label.inline select { width: auto; }
 
 /* Layer ranking: the two lists stacked, so full province names and values both fit */
 .layerinfo .two-col { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* Risk card: group tabs, risk chips and the assessment result */
+.risk-groups { display: flex; gap: 4px; margin: 4px 0 6px; }
+.risk-groups button { flex: 1; font-size: 12px; padding: 5px 4px; border-radius: 6px; }
+.risk-groups button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.risk-kinds { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.risk-kinds button { font-size: 12px; border-radius: 14px; padding: 3px 10px; }
+.risk-kinds button.on { background: var(--ok-bg); color: var(--primary); border-color: var(--primary); font-weight: 700; }
+.assess { border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: 8px; padding: 8px 10px; background: var(--card); }
+.assess.ORTA { border-left-color: var(--risk); } .assess.YUKSEK, .assess.KRITIK { border-left-color: var(--risk-high); }
+.assess.VERI_YOK, .assess.UYGULANMAZ { border-left-color: var(--muted); }
+.assess-grid { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 8px; margin: 8px 0 4px; font-size: 12.5px; }
+.assess-grid dt { color: var(--muted); font-weight: 600; } .assess-grid dd { margin: 0; }
+.risk-pill.VERI_YOK, .risk-pill.UYGULANMAZ { background: var(--line); color: var(--muted); }
+/* Map credit: no white strip; only the tile provider's required credit, small and transparent */
+.leaflet-container .leaflet-control-attribution { background: transparent; box-shadow: none; color: rgba(255, 255, 255, 0.75); font-size: 9px; padding: 0 4px; text-shadow: 0 0 2px #000; }

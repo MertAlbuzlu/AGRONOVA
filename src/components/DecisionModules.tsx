@@ -1,5 +1,7 @@
 // Views of the decision modules. No business logic here: everything comes from src/modules via the dashboard.
-import { RULES, type OperationType } from "../config/agriRules";
+import { useState } from "react";
+import { RISK_GROUPS, RISK_LABELS, RULES, type AssessedRisk, type OperationType, type RiskKind } from "../config/agriRules";
+import { LEVEL_LABEL, type RiskAssessment } from "../modules/riskCatalogService";
 import type { ProvinceProfile } from "../domain/profile";
 import { DIMENSION_LABEL, type ComparisonResult, type Dimension } from "../modules/cropComparisonService";
 import { DROUGHT_LABEL, type AlternativesResult, type DroughtAnalysis, type SustainabilityKpis } from "../modules/waterDroughtService";
@@ -116,10 +118,54 @@ export function WaterDroughtCard({ drought, alt, scenario, onPick }: { drought: 
 }
 
 // ---------- Risks and the 48-hour window ----------
-export function RiskCard({ report, spray, operation, onOperation, cropName }: { report: RiskReport | null; spray: OperationWindow | null; operation: OperationType; onOperation: (o: OperationType) => void; cropName: string | null }) {
+const kindLabel = (k: RiskKind) => (k in RISK_LABELS ? RISK_LABELS[k as AssessedRisk] : RULES.operations[k as OperationType].label);
+const isOperation = (k: RiskKind): k is OperationType => k in RULES.operations;
+const LEGACY_OPS: readonly RiskKind[] = ["ilaclama", "yaprakGubre", "ekim"]; // shown with the original 48-hour window card
+
+function WindowList({ w }: { w: OperationWindow }) {
+  return (
+    <ol className="win-list">
+      {w.intervals.map((x) => (
+        <li key={x.from} className={`win ${x.status}`} title={x.reasons.join(", ")}>
+          <span>{new Date(x.from).toLocaleDateString("tr-TR", { weekday: "short" })} {x.from.slice(11, 16)}–{x.to.slice(11, 16)}</span>
+          <b>{WINDOW_LABEL[x.status]}</b>
+          {x.reasons.length > 0 && <span className="small muted">{x.reasons.join(", ")}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function AssessmentView({ a }: { a: RiskAssessment | undefined }) {
+  if (!a) return <p className="muted small">Ürün ve tahmin verisi bekleniyor.</p>;
+  const pill = a.status === "OK" && a.level ? LEVEL_LABEL[a.level] : a.status === "VERI_YOK" ? "Değerlendirilemedi" : "Uygulanmaz";
+  return (
+    <div className={`assess ${a.level ?? a.status}`} data-risk={a.kind}>
+      <div className="risk-h"><b>{a.label}</b><span className={`risk-pill ${a.level ?? a.status}`}>{pill}</span></div>
+      <dl className="assess-grid">
+        <dt>Etkilenen ürün</dt><dd>{a.crop ?? "—"}</dd>
+        <dt>Gelişim evresi</dt><dd>{a.stage ?? "—"}</dd>
+        <dt>Neden</dt><dd>{a.reason}</dd>
+        <dt>Kullanılan veri</dt><dd>{a.data.length ? a.data.join(" · ") : "—"}</dd>
+        <dt>Önerilen önlem</dt><dd>{a.action}</dd>
+        <dt>Uygun zaman</dt><dd>{a.windowText}</dd>
+        <dt>Güven düzeyi</dt><dd>{a.confidence ?? "—"}</dd>
+        {a.missing.length > 0 && <><dt>Eksik veri</dt><dd>{a.missing.join(", ")}</dd></>}
+      </dl>
+      {a.window?.available && a.window.intervals.length > 0 && <WindowList w={a.window} />}
+    </div>
+  );
+}
+
+export function RiskCard({ report, spray, assessments, operation, onOperation, cropName }: { report: RiskReport | null; spray: OperationWindow | null; assessments: Record<AssessedRisk, RiskAssessment> | null; operation: OperationType; onOperation: (o: OperationType) => void; cropName: string | null }) {
+  // Operations live in App state (they drive the 48-hour window and the AI context); other risks are a local choice.
+  const [other, setOther] = useState<AssessedRisk | null>(null);
+  const kind: RiskKind = other ?? operation;
+  const group = RISK_GROUPS.find((g) => (g.kinds as readonly RiskKind[]).includes(kind)) ?? RISK_GROUPS[0];
+  const pick = (k: RiskKind) => { if (isOperation(k)) { setOther(null); onOperation(k); } else setOther(k); };
   return (
     <section className="card" id="risk">
-      <h3>⚠️ Erken uyarı {cropName && <span className="muted small">· {cropName}{report ? (report.stage === "Sezon dışı" ? " (şu an ekili değil)" : `, ${report.stage.toLocaleLowerCase("tr")} evresi`) : ""}</span>}</h3>
+      <h3>⚠️ Risk {cropName && <span className="muted small">· {cropName}{report ? (report.stage === "Sezon dışı" ? " (şu an ekili değil)" : `, ${report.stage.toLocaleLowerCase("tr")} evresi`) : ""}</span>}</h3>
       {!report ? <p className="muted small">Ürün seçin.</p> : report.dataMissing ? (
         <p className="muted small">Tahmin verisi alınamadı; risk hesaplanamıyor (değer uydurulmaz).</p>
       ) : report.risks.length === 0 ? (
@@ -136,29 +182,24 @@ export function RiskCard({ report, spray, operation, onOperation, cropName }: { 
           ))}
         </ul>
       )}
-      {spray && (
-        <div className="spray">
-          <div className="row spray-h">
-            <b>🕒 48 saatlik operasyon penceresi</b>
-            <select value={operation} onChange={(e) => onOperation(e.target.value as OperationType)} aria-label="Uygulama türü">
-              {(Object.keys(RULES.operations) as OperationType[]).map((o) => <option key={o} value={o}>{RULES.operations[o].label}</option>)}
-            </select>
-          </div>
-          <p className="small">{spray.summary}</p>
-          {spray.available && (
-            <ol className="win-list">
-              {spray.intervals.map((x) => (
-                <li key={x.from} className={`win ${x.status}`} title={x.reasons.join(", ")}>
-                  <span>{new Date(x.from).toLocaleDateString("tr-TR", { weekday: "short" })} {x.from.slice(11, 16)}–{x.to.slice(11, 16)}</span>
-                  <b>{WINDOW_LABEL[x.status]}</b>
-                  {x.reasons.length > 0 && <span className="small muted">{x.reasons.join(", ")}</span>}
-                </li>
-              ))}
-            </ol>
-          )}
-          <p className="small muted">Kaynak: {spray.source}. Eşikler: config/agriRules.ts.</p>
+      <div className="spray">
+        <div className="risk-groups" role="tablist" aria-label="Risk grubu">
+          {RISK_GROUPS.map((g) => (
+            <button key={g.id} role="tab" aria-selected={g.id === group.id} className={g.id === group.id ? "on" : ""} onClick={() => pick(g.kinds[0])}>{g.label}</button>
+          ))}
         </div>
-      )}
+        <div className="risk-kinds" aria-label={group.label}>
+          {group.kinds.map((k) => <button key={k} className={k === kind ? "on" : ""} aria-pressed={k === kind} onClick={() => pick(k)}>{kindLabel(k)}</button>)}
+        </div>
+        {LEGACY_OPS.includes(kind) ? (spray && (
+          <>
+            <b className="small">🕒 48 saatlik operasyon penceresi · {kindLabel(kind)}</b>
+            <p className="small">{spray.summary}</p>
+            {spray.available && <WindowList w={spray} />}
+            <p className="small muted">Kaynak: {spray.source}. Eşikler: config/agriRules.ts.</p>
+          </>
+        )) : <AssessmentView a={assessments?.[kind as AssessedRisk]} />}
+      </div>
     </section>
   );
 }

@@ -155,7 +155,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
 
       <div className="ptab" role="tabpanel" hidden={m.tab !== "su"}>
         {FEATURES.waterDrought && <WaterDroughtCard drought={m.dashboard.drought} alt={m.dashboard.alternatives} scenario={m.scenario} onPick={onSelectProduct} />}
-        {(FEATURES.agriRisk || FEATURES.sprayWindow) && <RiskCard report={m.dashboard.risks} spray={m.dashboard.spray} operation={m.operation} onOperation={m.onOperation} cropName={profile && product ? profile.productSuitabilityMap[product]?.crop.name ?? null : null} />}
+        {(FEATURES.agriRisk || FEATURES.sprayWindow) && <RiskCard report={m.dashboard.risks} spray={m.dashboard.spray} assessments={m.dashboard.assessments} operation={m.operation} onOperation={m.onOperation} cropName={profile && product ? profile.productSuitabilityMap[product]?.crop.name ?? null : null} />}
         {FEATURES.climateScenario ? <ScenarioSimulator climate={province.climate} scenario={m.scenario} onScenario={m.onScenario} result={m.dashboard.scenarioResult} /> : (
 
       <section className="card">

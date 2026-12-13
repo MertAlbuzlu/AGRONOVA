@@ -1,12 +1,14 @@
 // One derived view of the whole decision state: everything the KPI strip, the panels and the AI context show.
 // The UI only renders this; changing province, crop, comparison set, scenario or forecast recomputes all of it together.
 import { FEATURES, type OperationType } from "../config/agriRules";
-import type { DayWeather } from "../engine/engine";
+import type { DayWeather, Soil } from "../engine/engine";
 import type { AgriData } from "../engine/planting";
 import type { Current, Province } from "../services/live";
 import { compareCrops, type ComparisonResult } from "./cropComparisonService";
 import { lowerWaterAlternatives, sustainabilityKpis, type AlternativesResult, type DroughtAnalysis, type SustainabilityKpis } from "./waterDroughtService";
 import { cropRisks, operationWindows, type HourWeather, type OperationWindow, type RiskReport } from "./agriRiskService";
+import { assessAllRisks, type RiskAssessment } from "./riskCatalogService";
+import type { AssessedRisk } from "../config/agriRules";
 import { BASE_SCENARIO, runScenario, type Scenario, type ScenarioResult } from "./climateScenarioService";
 import { buildAdvisorContext, type AdvisorContext } from "./aiAdvisorService";
 
@@ -19,6 +21,7 @@ export interface DashboardInput {
   days: DayWeather[] | null; // 16-day forecast for the province
   hours: HourWeather[] | null; // 48-hour hourly forecast
   operation: OperationType;
+  soil?: Soil | null; // ISRIC SoilGrids (erosion)
   weather: Current | null;
   weatherCached?: boolean;
   today?: Date;
@@ -34,6 +37,7 @@ export interface Dashboard {
   kpis: SustainabilityKpis | null;
   risks: RiskReport | null;
   spray: OperationWindow | null;
+  assessments: Record<AssessedRisk, RiskAssessment> | null; // the 11 grouped risks
   advisor: AdvisorContext;
 }
 
@@ -51,9 +55,10 @@ export function deriveDashboard(i: DashboardInput): Dashboard {
   const baseCrop = sr && i.productKey ? sr.baseProfile.productSuitabilityMap[i.productKey] ?? null : null;
   const risks = sr && f.agriRisk ? cropRisks(baseCrop, i.days, today) : null;
   const spray = p && f.sprayWindow ? operationWindows(i.hours, i.operation, today) : null;
+  const assessments = sr && f.agriRisk ? assessAllRisks({ crop: baseCrop, days: i.days, hours: i.hours, soil: i.soil ?? null, today }) : null;
   const advisor = buildAdvisorContext({
     province: p?.name ?? null, regime: sr?.profile.regime ?? null, scenarioResult: sr, scenario: i.scenario,
     weather: i.weather, weatherCached: i.weatherCached, comparison, drought, alternatives, risks, spray,
   });
-  return { ready: !!sr, scenarioResult: sr, drought, comparison, alternatives, kpis, risks, spray, advisor };
+  return { ready: !!sr, scenarioResult: sr, drought, comparison, alternatives, kpis, risks, spray, assessments, advisor };
 }

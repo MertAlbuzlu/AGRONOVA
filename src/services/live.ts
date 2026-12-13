@@ -58,14 +58,16 @@ export function forecast(p: Province) {
   );
 }
 
-/** Next 48 hours, hourly: temperature, humidity, wind, precipitation probability and amount (for the operation window). */
+/** Next 48 hours, hourly: temperature, humidity, wind, precipitation probability and amount (operation window),
+ *  plus weather code (hail/thunderstorm), CAPE and model soil moisture (risk assessments). */
 export function hourly48(p: Province) {
   return cachedFetch<import("../modules/agriRiskService").HourWeather[]>(
     `om-h48-${p.id}`,
-    `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation_probability,precipitation&forecast_hours=48&timezone=Europe%2FIstanbul`,
+    `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation_probability,precipitation,weather_code,cape,soil_moisture_3_to_9cm&forecast_hours=48&timezone=Europe%2FIstanbul`,
     (j) => j.hourly.time.map((time: string, i: number) => ({
       time, temp: j.hourly.temperature_2m[i], humidity: j.hourly.relative_humidity_2m[i], wind: j.hourly.wind_speed_10m[i],
       precipProb: j.hourly.precipitation_probability?.[i] ?? null, precip: j.hourly.precipitation?.[i] ?? 0,
+      code: j.hourly.weather_code?.[i] ?? null, cape: j.hourly.cape?.[i] ?? null, soilMoisture: j.hourly.soil_moisture_3_to_9cm?.[i] ?? null,
     }))
   );
 }

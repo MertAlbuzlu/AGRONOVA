@@ -2,13 +2,13 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useState
 import MapView from "./components/MapView";
 import Panel, { type PanelTab } from "./components/Panel";
 import SettingsDialog, { loadSettings } from "./components/SettingsDialog";
-import { currentWeather, forecast, hourly48, loadAgri, loadProvinces, type Current, type Live, type Province } from "./services/live";
+import { currentWeather, forecast, hourly48, soil as fetchSoil, loadAgri, loadProvinces, type Current, type Live, type Province } from "./services/live";
 import { FEATURES, RULES, type OperationType } from "./config/agriRules";
 import { deriveDashboard } from "./modules/dashboard";
 import { defaultCompareKeys } from "./modules/cropComparisonService";
 import { BASE_SCENARIO, type Scenario } from "./modules/climateScenarioService";
 import type { HourWeather } from "./modules/agriRiskService";
-import type { DayWeather } from "./engine/engine";
+import type { DayWeather, Soil } from "./engine/engine";
 import { KpiStrip } from "./components/DecisionModules";
 import DemoBar from "./components/DemoBar";
 import { ImportGap } from "./components/LocalAgri";
@@ -76,14 +76,17 @@ export default function App() {
   // Forecasts are stored with the province they belong to, so a stale one is never shown for another province.
   const [fc, setFc] = useState<{ id: number; days: DayWeather[] } | null>(null);
   const [hr, setHr] = useState<{ id: number; hours: HourWeather[] } | null>(null);
+  const [sl, setSl] = useState<{ id: number; soil: Soil } | null>(null);
   useEffect(() => {
     if (selected == null || selected < 0 || !provinces) return;
     const p = provinces[selected];
     forecast(p).then((f) => setFc({ id: selected, days: f.data.days })).catch(() => setFc(null));
     hourly48(p).then((h) => setHr({ id: selected, hours: h.data })).catch(() => setHr(null));
+    fetchSoil(p).then((s) => setSl({ id: selected, soil: s }));
   }, [selected, provinces]);
   const days = fc?.id === selected ? fc.days : null;
   const hours = hr?.id === selected ? hr.hours : null;
+  const soilNow = sl?.id === selected ? sl.soil : null;
   const sortedNames = useMemo(() => (provinces ?? []).map((p) => p.name).sort((a, b) => a.localeCompare(b, "tr")), [provinces]);
 
   // Picking a single crop on the map also selects it in the panels.
@@ -122,8 +125,8 @@ export default function App() {
 
   const dashboardRaw = useMemo(() => deriveDashboard({
     agri, province: selected != null && selected >= 0 && provinces ? provinces[selected] : null, productKey: sel.product, compareKeys,
-    scenario: scenarioDebounced, days, hours, operation, weather: selected != null && weather ? weather.data[selected] ?? null : null, weatherCached: weather?.cached,
-  }), [agri, provinces, selected, sel.product, compareKeys, scenarioDebounced, days, hours, operation, weather]);
+    scenario: scenarioDebounced, days, hours, operation, soil: soilNow, weather: selected != null && weather ? weather.data[selected] ?? null : null, weatherCached: weather?.cached,
+  }), [agri, provinces, selected, sel.product, compareKeys, scenarioDebounced, days, hours, operation, soilNow, weather]);
   const dashboard = useDeferredValue(dashboardRaw); // keeps slider dragging smooth
 
   // Presentation (dark) mode and the jury demo guide.

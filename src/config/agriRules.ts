@@ -64,9 +64,28 @@ export const RULES = {
   /** 48-hour operation window. Each operation type has its own limits. Wind in km/h, humidity %, probability %. */
   operations: {
     // tempMin: below it the operation is not advised (products do not work / frozen soil); tempIdealMin: below it, careful.
-    ilaclama: { label: "İlaçlama", windMax: 15, windIdealMax: 10, windMin: 3, humidityMin: 40, tempMin: 5, tempIdealMin: 10, tempMax: 28, tempIdealMax: 25, precipProbMax: 30, rainFreeAfterH: 2 },
-    yaprakGubre: { label: "Yapraktan gübre", windMax: 15, windIdealMax: 10, windMin: 0, humidityMin: 50, tempMin: 5, tempIdealMin: 10, tempMax: 27, tempIdealMax: 24, precipProbMax: 30, rainFreeAfterH: 2 },
-    ekim: { label: "Ekim / toprak işleme", windMax: 40, windIdealMax: 25, windMin: 0, humidityMin: 0, tempMin: 0, tempIdealMin: 5, tempMax: 35, tempIdealMax: 30, precipProbMax: 50, rainFreeAfterH: 0 },
+    ilaclama: { label: "İlaçlama", windMax: 15, windIdealMax: 10, windMin: 3, humidityMin: 40, tempMin: 5, tempIdealMin: 10, tempMax: 28, tempIdealMax: 25, precipProbMax: 30, rainFreeAfterH: 2, humidityMax: 100 },
+    yaprakGubre: { label: "Yapraktan gübre", windMax: 15, windIdealMax: 10, windMin: 0, humidityMin: 50, tempMin: 5, tempIdealMin: 10, tempMax: 27, tempIdealMax: 24, precipProbMax: 30, rainFreeAfterH: 2, humidityMax: 100 },
+    ekim: { label: "Ekim / toprak işleme", windMax: 40, windIdealMax: 25, windMin: 0, humidityMin: 0, tempMin: 0, tempIdealMin: 5, tempMax: 35, tempIdealMax: 30, precipProbMax: 50, rainFreeAfterH: 0, humidityMax: 100 },
+    // New operation windows (same 48-hour engine, own limits). humidityMax: above it the hour is "careful" (wet crop / wounds).
+    hasat: { label: "Hasat", windMax: 40, windIdealMax: 25, windMin: 0, humidityMin: 0, humidityMax: 85, tempMin: 3, tempIdealMin: 8, tempMax: 35, tempIdealMax: 30, precipProbMax: 20, rainFreeAfterH: 6 },
+    budama: { label: "Budama", windMax: 40, windIdealMax: 25, windMin: 0, humidityMin: 0, humidityMax: 95, tempMin: 0, tempIdealMin: 4, tempMax: 30, tempIdealMax: 25, precipProbMax: 30, rainFreeAfterH: 12 },
+    topraktanGubre: { label: "Topraktan gübreleme", windMax: 30, windIdealMax: 20, windMin: 0, humidityMin: 0, humidityMax: 100, tempMin: 3, tempIdealMin: 8, tempMax: 32, tempIdealMax: 28, precipProbMax: 60, rainFreeAfterH: 0 },
+  },
+  /** Rules of the 11 risk assessments (riskCatalogService). Each risk has its own inputs and limits. Soil moisture in m³/m³ (Open-Meteo model, 3–9 cm). */
+  riskCatalog: {
+    hasat: { rainMm72h: 10, rainHeavyMm72h: 30, rainCriticalMm72h: 50, humidHourPct: 85 },
+    budama: { frostC: 0, hardFrostC: -3, severeFrostC: -6, rainMm48h: 5, activeStages: ["Çiçeklenme", "Olgunlaşma"] },
+    topraktanGubre: { leachMm48h: 10, leachHighMm48h: 25, leachCriticalMm48h: 50, wetSoil: 0.4, drySoil: 0.12, dryRainMm48h: 2, coldMeanC: 5 },
+    // Leaf-wetness proxy: hours with RH ≥ rhMin (or rain) at a temperature that suits most fungi.
+    mantar: { rhMin: 90, tMin: 10, tMax: 25, ortaHours: 6, yuksekHours: 10, sensitiveStages: ["Çiçeklenme", "Olgunlaşma"] },
+    kokCurumesi: { wetSoil: 0.4, ortaHours: 18, yuksekHours: 36, rain16dMm: 60 },
+    // Days 3–12 of the daily forecast (the first 48 h belong to the fungal risk, so the two never repeat each other).
+    hastalik: { fromDay: 2, toDay: 12, rainMm: 1, tMin: 15, tMax: 30, ortaDays: 3, yuksekDays: 6, kritikDays: 9, sensitiveStages: ["Çimlenme", "Çiçeklenme", "Olgunlaşma"] },
+    // WMO weather codes: 96/99 thunderstorm with hail, 95 thunderstorm. CAPE in J/kg.
+    dolu: { hailCodes: [96, 99], stormCode: 95, stormCapeMin: 1000, damageStages: ["Çiçeklenme", "Olgunlaşma", "Hasat"] },
+    erozyon: { intenseMmH: 5, veryIntenseMmH: 10, erodibleSandPct: 60, erodibleClayBelowPct: 15 },
+    suBaskini: { ortaMm72h: 50, yuksekMm72h: 80, saturatedSoil: 0.42 },
   },
   workHours: { from: 5, to: 21 }, // operations are suggested only in these local hours
   scenario: {
@@ -90,3 +109,17 @@ export const RULES = {
 } as const;
 
 export type OperationType = keyof typeof RULES.operations;
+
+/** The 11 assessed risks. Hasat, budama and topraktanGubre also have a 48-hour window in RULES.operations. */
+export const RISK_LABELS = {
+  hasat: "Hasat riski", budama: "Budama riski", topraktanGubre: "Topraktan gübreleme riski",
+  mantar: "Mantar hastalığı riski", kokCurumesi: "Kök çürümesi riski", zararli: "Zararlı baskısı", hastalik: "Hastalık gelişim riski",
+  dolu: "Dolu riski", tuzluluk: "Toprak tuzluluğu riski", erozyon: "Erozyon riski", suBaskini: "Su baskını riski",
+} as const;
+export type AssessedRisk = keyof typeof RISK_LABELS;
+export type RiskKind = OperationType | AssessedRisk;
+export const RISK_GROUPS = [
+  { id: "islem", label: "Tarımsal İşlemler", kinds: ["ilaclama", "yaprakGubre", "ekim", "hasat", "budama", "topraktanGubre"] },
+  { id: "saglik", label: "Bitki Sağlığı", kinds: ["mantar", "kokCurumesi", "zararli", "hastalik"] },
+  { id: "diger", label: "Diğer Riskler", kinds: ["dolu", "tuzluluk", "erozyon", "suBaskini"] },
+] as const satisfies readonly { id: string; label: string; kinds: readonly RiskKind[] }[];
