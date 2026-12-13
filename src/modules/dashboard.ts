@@ -64,7 +64,7 @@ export function deriveDashboard(i: DashboardInput): Dashboard {
   const risks = sr && f.agriRisk ? cropRisks(baseCrop, i.days, today) : null;
   const spray = p && f.sprayWindow ? operationWindows(i.hours, i.operation, today) : null;
   const assessments = sr && f.agriRisk ? assessAllRisks({ crop: baseCrop, days: i.days, hours: i.hours, soil: i.soil ?? null, today }) : null;
-  const irrigation = sr && f.waterDrought && p ? analyzeIrrigation({ province: p.name, crop: baseCrop, drought: sr.baseDrought, soil: i.soil ?? null }) : null;
+  const irrigation = sr && f.waterDrought && p ? analyzeIrrigation({ province: i.district ? `${p.name} › ${i.district}` : p.name, crop: baseCrop, drought: sr.baseDrought, soil: i.soil ?? null }) : null;
   const history = p?.history && f.climateHistory ? analyzeHistory(p.history, i.days, today, i.historySource ?? "NASA POWER") : null;
   const advisor = buildAdvisorContext({
     province: p?.name ?? null, district: i.district ?? null, regime: sr?.profile.regime ?? null, scenarioResult: sr, scenario: i.scenario,

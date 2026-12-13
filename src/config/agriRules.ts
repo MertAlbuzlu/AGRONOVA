@@ -103,6 +103,9 @@ export const RULES = {
     listMax: 5,
     debounceMs: 150,
   },
+  // Nitrogen: fertiliser N recommended = (crop N uptake − soil N supply) / use efficiency. Plants recover only part of
+  // the applied N (FAO / IFA: about 30–50 % for cereals), so the balance alone would under-dose by half.
+  fertilizer: { nUseEfficiency: 0.5, maxKgHa: 250 },
   kpi: {
     floodEfficiency: 0.5, // classic surface irrigation
     dripEfficiency: 0.9,

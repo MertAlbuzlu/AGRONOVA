@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { CROPS, cropById } from "../data/crops";
-import { forecastYield, planFertilizer, planIrrigation, rankCrops, stageOn, suitability, type IrrigationPlan, type Method } from "../engine/engine";
+import { forecastYield, planFertilizer, planIrrigation, rankCrops, stageOn, suitability, type IrrigationPlan } from "../engine/engine";
+import { analyzeIrrigation, IRRIGATION_METHODS, methodLabel, type IrrigationMethod } from "../modules/irrigationAnalysisService";
+import { MONTH_NAMES } from "../domain/calendar";
 import { askAgent, buildContext, decideWithAI, decideWithRules, guard, type Context, type Decision, type Guarded } from "../ai/agent";
 import { forecast, soil, weatherText, type Current, type District, type Province } from "../services/live";
 import ForecastChart from "./ForecastChart";
@@ -10,7 +12,7 @@ import { ProductSidebar } from "./ProductViews";
 import type { ProvinceProfile } from "../domain/profile";
 import { localShare, recommend, topByTon, type AgriData } from "../engine/planting";
 import type { Settings } from "./SettingsDialog";
-import { FEATURES, type OperationType } from "../config/agriRules";
+import { FEATURES, RULES, type OperationType } from "../config/agriRules";
 import type { Dashboard } from "../modules/dashboard";
 import type { Scenario } from "../modules/climateScenarioService";
 import { buildDecisionTrace } from "../modules/aiAdvisorService";
@@ -53,7 +55,13 @@ export default function Panel({ province, current, settings, agri, profile, prod
   const productName = product && profile ? profile.productSuitabilityMap[product]?.crop.name ?? null : null;
   const [followed, setFollowed] = useState<string | null>(null);
   if (productEngine && followed !== productEngine) { setFollowed(productEngine); setCropId(productEngine); }
-  const [method, setMethod] = useState<Method>("damla");
+  // The plan's irrigation method comes from the irrigation card's analysis of the same crop (unsuitable methods disabled),
+  // so the card, the plan and the AI never disagree. The user can still pick another suitable method.
+  const placeLabel = district?.status === "ok" ? `${province.name} › ${district.name}` : province.name;
+  const loopCatalog = profile ? Object.values(profile.productSuitabilityMap).find((p) => p.crop.engineId === cropId) ?? null : null;
+  const loopIrr = useMemo(() => (loopCatalog ? analyzeIrrigation({ province: placeLabel, crop: loopCatalog, drought: m.dashboard.drought, soil: null }) : null), [loopCatalog, placeLabel, m.dashboard.drought]);
+  const [chosen, setChosen] = useState<{ crop: string; method: IrrigationMethod } | null>(null);
+  const method: IrrigationMethod = chosen?.crop === cropId ? chosen.method : loopIrr?.recommended ?? "damla";
   const [step, setStep] = useState(-1);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ ctx: Context; plan: IrrigationPlan; out: Guarded; fetchedAt: string; cached: boolean } | null>(null);
@@ -85,15 +93,15 @@ export default function Panel({ province, current, settings, agri, profile, prod
         now.limits = now.limits.filter((l) => l.includes("sulama"));
         fut.score = Math.max(0, Math.min(100, evidence + delta));
       }
-      const plan = planIrrigation(crop, sl, fc.data.days, fc.data.soilMoisture, method);
+      const plan = planIrrigation(crop, sl, fc.data.days, fc.data.soilMoisture, "damla", RULES.irrigation.methods[method].efficiency);
       const y = forecastYield(crop, now.score, plan);
-      const f = planFertilizer(crop, sl, y.withPlan, fc.data.days, st);
+      const f = planFertilizer(crop, sl, y.potential, fc.data.days, st);
       const month = new Date().getMonth() + 1;
       const extra = agri ? {
         ilUretimi: topByTon(agri, province.name, 8).map((c) => ({ urun: c.name, ton: Math.round(c.ton), turkiyePayi: +c.share.toFixed(1) })),
         ekimOnerileri: recommend(agri, province.name, province.climate.now, province.climate.y2050, month).slice(0, 8).map((r) => ({ urun: r.crop.name, zaman: r.when, etiketler: r.tags, yeterlilik: r.selfPercent == null ? null : Math.round(r.selfPercent) })),
       } : {};
-      const ctx = buildContext(province, crop, now, fut, { now: rankedNow, fut: rankedFut }, st, current, sl, plan, y, f, method, extra);
+      const ctx = buildContext({ ...province, name: placeLabel }, crop, now, fut, { now: rankedNow, fut: rankedFut }, st, current, sl, plan, y, f, methodLabel(method), extra);
       setStep(2);
       let out, mode: "ai" | "kural" = "kural";
       if (settings.apiKey) {
@@ -131,6 +139,8 @@ export default function Panel({ province, current, settings, agri, profile, prod
   }
 
   const crop = cropById(cropId);
+  // Crops that are in their growing season today and suit this place: one click away when the chosen crop is out of season.
+  const inSeasonNow = CROPS.filter((c) => stageOn(c, new Date()).inSeason && suitability(c, province.climate.now).score >= 50).slice(0, 5);
   const st = stageOn(crop, new Date());
   const running = step >= 0 && step < 5;
 
@@ -202,13 +212,22 @@ export default function Panel({ province, current, settings, agri, profile, prod
             </select>
           </label>
           <label>Sulama yöntemi
-            <select value={method} onChange={(e) => setMethod(e.target.value as Method)}>
-              <option value="damla">Damla (%90)</option><option value="yağmurlama">Yağmurlama (%75)</option><option value="salma">Salma (%50)</option>
+            <select value={method} onChange={(e) => setChosen({ crop: cropId, method: e.target.value as IrrigationMethod })}>
+              {IRRIGATION_METHODS.map((k) => {
+                const r = loopIrr?.methods.find((x) => x.method === k);
+                return <option key={k} value={k} disabled={r ? !r.suitable : false}>{methodLabel(k)} (%{Math.round(RULES.irrigation.methods[k].efficiency * 100)}){k === loopIrr?.recommended ? " · önerilen" : r && !r.suitable ? " · uygun değil" : ""}</option>;
+              })}
             </select>
           </label>
         </div>
         {productName && !productEngine && <p className="small muted">ℹ️ {productName} için 16 günlük FAO sulama/verim modeli yok; listeden modeli olan bir ürün seçin.</p>}
-        <p className="muted small">Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{settings.apiKey ? "Yapay zekâ (Groq)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
+        {!st.inSeason && (
+          <div className="offseason small">
+            <b>{crop.name} şu an sezon dışı</b> (ekim/başlangıç: {MONTH_NAMES[crop.sowMonth - 1]}). Önümüzdeki 16 gün için sulama ve gübre gerekmez; döngü bu dönemde koruma ve hazırlık kararları verir.
+            {inSeasonNow.length > 0 && <div className="chips">Şu an sezonda olan ürünler: {inSeasonNow.map((c) => <button key={c.id} className="chip" onClick={() => setCropId(c.id)}>{c.icon} {c.name}</button>)}</div>}
+          </div>
+        )}
+        <p className="muted small">Yer: <b>{placeLabel}</b> · Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{settings.apiKey ? "Yapay zekâ (Groq)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
         <button className="primary" onClick={run} disabled={running}>{running ? "Döngü çalışıyor…" : "Otonom döngüyü çalıştır"}</button>
 
         {step >= 0 && (
@@ -235,12 +254,16 @@ export default function Panel({ province, current, settings, agri, profile, prod
       {result && (
         <>
           <section className="card">
-            <div className="kpis">
-              <div className="kpi"><span>Su tasarrufu (16 gün)</span><b>{Math.round(result.plan.savedM3PerHa / 10).toLocaleString("tr-TR")} m³/da</b><small>klasik salma sulamaya göre</small></div>
-              <div className="kpi"><span>Planlanan sulama</span><b>{result.plan.totalGross} mm</b><small>net {result.plan.totalNet} mm · {method}</small></div>
-              <div className="kpi"><span>Verim tahmini</span><b>{result.ctx.verim.withPlan} {result.ctx.verim.unit}</b><small>sulamasız: {result.ctx.verim.rainfed}</small></div>
-              <div className="kpi"><span>Azot önerisi</span><b>{result.ctx.gubre.recommendKgHa} kg/ha</b><small>ihtiyaç {result.ctx.gubre.needKgHa} − toprak {result.ctx.gubre.soilSupplyKgHa}</small></div>
-            </div>
+            {result.plan.days.every((d) => d.stage === "sezon dışı") ? (
+              <p className="offseason small"><b>{result.ctx.urun.ad} bu 16 günde sezon dışı:</b> sulama ve gübre planı yok (sıfır değil, gereksiz). Kararlar dönem dışı koruma ve hazırlık içindir. Sezonluk su ve verim karşılaştırması için Sulama Yöntemleri kartına bakın.</p>
+            ) : (
+              <div className="kpis">
+                <div className="kpi"><span>Planlanan sulama (16 gün)</span><b>{Math.round(result.plan.totalGross)} m³/da</b><small>net {Math.round(result.plan.totalNet)} mm · {result.ctx.sulama.yontem}</small></div>
+                <div className="kpi"><span>Su tasarrufu (16 gün)</span><b>{Math.round(result.plan.savedM3PerHa / 10).toLocaleString("tr-TR")} m³/da</b><small>klasik salma sulamaya göre</small></div>
+                <div className="kpi"><span>Sulamazsanız verim kaybı</span><b>%{result.ctx.verim.withPlan > 0 ? Math.max(0, Math.round((1 - result.ctx.verim.rainfed / result.ctx.verim.withPlan) * 100)) : 0}</b><small>{(() => { const y = loopIrr?.methods.find((x) => x.method === method)?.yieldKgDa; return y != null ? `sezonluk tahmini verim ${y.toLocaleString("tr-TR")} kg/da` : "16 günlük su stresi (FAO-33)"; })()}</small></div>
+                <div className="kpi"><span>Azot önerisi</span><b>{(result.ctx.gubre.recommendKgHa / 10).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kg N/da</b><small>{result.ctx.gubre.bestDate ? `en uygun gün ${fmtDate(result.ctx.gubre.bestDate)}` : result.ctx.gubre.reason}</small></div>
+              </div>
+            )}
             <ForecastChart plan={result.plan} />
             <p className="muted small">Veri: Open-Meteo {result.cached ? "(önbellek)" : "(canlı)"} {new Date(result.fetchedAt).toLocaleString("tr-TR")} · Toprak: {result.ctx.toprak.source}, {result.ctx.toprak.texture} (kil %{result.ctx.toprak.clay}, kum %{result.ctx.toprak.sand})</p>
           </section>

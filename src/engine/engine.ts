@@ -1,4 +1,5 @@
 // AGRI BRAIN computation engine: deterministic, science-based numbers that the AI layer reasons over.
+import { RULES } from "../config/agriRules";
 import { CROPS, type Crop } from "../data/crops";
 
 export interface ClimateSummary {
@@ -88,14 +89,14 @@ export interface IrrigationPlan {
 export const EFFICIENCY = { damla: 0.9, yağmurlama: 0.75, salma: 0.5 } as const;
 export type Method = keyof typeof EFFICIENCY;
 
-export function planIrrigation(crop: Crop, soil: Soil, days: DayWeather[], soilMoisture: number | null, method: Method): IrrigationPlan {
+export function planIrrigation(crop: Crop, soil: Soil, days: DayWeather[], soilMoisture: number | null, method: Method, efficiency?: number): IrrigationPlan {
   const { fc, wp } = SOIL_PARAMS[soil.texture];
   const taw = 1000 * (fc - wp) * crop.rootDepth;
   const raw = crop.p * taw;
   // Initial depletion from measured soil moisture (m3/m3); fallback half of RAW.
   let dr = soilMoisture != null ? clamp((fc - soilMoisture) * 1000 * crop.rootDepth, 0, taw) : raw / 2;
   let drRainfed = dr;
-  const eff = EFFICIENCY[method];
+  const eff = efficiency ?? EFFICIENCY[method]; // efficiency: from RULES.irrigation (the card's 5 methods)
   let totalNet = 0, etcTotal = 0, etaRainfed = 0, seasonDays = 0;
   const out: IrrigationDay[] = days.map((d) => {
     const st = stageOn(crop, new Date(d.date));
@@ -143,7 +144,7 @@ export interface FertilizerPlan { needKgHa: number; soilSupplyKgHa: number; reco
 export function planFertilizer(crop: Crop, soil: Soil, targetYield: number, days: DayWeather[], st: StageInfo): FertilizerPlan {
   const need = crop.legume ? 20 : Math.round(targetYield * crop.nPerTon);
   const soilSupply = Math.round(clamp(20 + 3 * soil.soc, 20, 80));
-  const recommend = Math.round(clamp(need - soilSupply, 0, 250));
+  const recommend = Math.round(clamp((need - soilSupply) / RULES.fertilizer.nUseEfficiency, 0, RULES.fertilizer.maxKgHa));
   const splits = crop.legume ? [{ stage: "ekim", share: 1 }] : [{ stage: "ekim/başlangıç", share: 0.3 }, { stage: "gelişme", share: 0.5 }, { stage: "orta öncesi", share: 0.2 }];
   if (!st.inSeason || recommend === 0) {
     return { needKgHa: need, soilSupplyKgHa: soilSupply, recommendKgHa: recommend, bestDate: null, reason: st.inSeason ? "Toprak azotu yeterli" : "Ürün sezon dışında", splits };

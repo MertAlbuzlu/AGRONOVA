@@ -61,6 +61,14 @@ describe("fertilizer", () => {
     expect(f.recommendKgHa).toBeGreaterThan(0);
     expect(f.bestDate).toBe(days[2].date);
   });
+  it("recommends (uptake − soil supply) / use efficiency, capped", () => {
+    const day = hotDry(3, "2026-12-01").map((d) => ({ ...d, tmax: 10 }));
+    const wheat = planFertilizer(cropById("wheat"), DEFAULT_SOIL, 2.9, day, stageOn(cropById("wheat"), new Date("2026-12-01")));
+    expect(wheat.soilSupplyKgHa).toBe(50); // default SOC 10 g/kg
+    expect(wheat.recommendKgHa).toBe(Math.round((Math.round(2.9 * 25) - 50) / 0.5)); // 45 kg/ha = 4.5 kg/da
+    const maize = planFertilizer(cropById("maize"), DEFAULT_SOIL, 9.5, hotDry(3, "2026-05-10").map((d) => ({ ...d, tmax: 25 })), stageOn(cropById("maize"), new Date("2026-05-10")));
+    expect(maize.recommendKgHa).toBe(250); // (190 − 50) / 0.5 = 280, capped at 250 kg/ha (25 kg/da)
+  });
   it("legumes need only starter N", () => {
     const f = planFertilizer(cropById("chickpea"), DEFAULT_SOIL, 1.3, hotDry(3), stageOn(cropById("chickpea"), new Date("2026-04-01")));
     expect(f.needKgHa).toBe(20);

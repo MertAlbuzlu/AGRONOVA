@@ -59,6 +59,8 @@ Görevin bu sayıları birlikte yorumlayıp çiftçi adına somut, tarihli karar
 
 Kurallar:
 - Sayıları uydurma. Sulama miktarı ve tarihi için tahmin16 içindeki "sulama" değerlerini, gübre için gubre.recommendKgHa ve bestDate değerlerini temel al. Bunlardan sapıyorsan gerekçesini yaz.
+- Birimler dekar başınadır: sulama mm (1 mm = 1 m³/dekar); azotu gubre.recommendKgHa / 10 olarak "kg N/da" biriminde ver. Hektar birimi kullanma.
+- Sulama yöntemi sulama.yontem alanındadır; başka bir yöntem önerme.
 - Tarihler yalnızca tahmin16 aralığında olabilir (YYYY-AA-GG). Tarih yoksa null.
 - Ürün sezon dışındaysa sulama/gübre kararı verme; bunun yerine ekim planı, toprak hazırlığı, ürün seçimi gibi izleme veya ürün kararları ver.
 - Isı stresi (verim.heatDays), don (tmin<0), yoğun yağış ve 2050 iklim uygunluğu düşüşü varsa koruma kararları ve uyarılar üret.
@@ -127,7 +129,7 @@ export function decideWithRules(ctx: Context): AgentOutput {
     );
     if (!k.length) k.push({ tur: "sulama", baslik: "Sulama gerekmiyor", eylem: "Önümüzdeki 16 gün sulama yapma", tarih: null, miktar: 0, birim: "mm", guven: 0.7, gerekce: "Yağış ve toprak nemi bitki su tüketimini karşılıyor.", kaynaklar: src });
     if (ctx.gubre.recommendKgHa > 0 && ctx.gubre.bestDate)
-      k.push({ tur: "gübre", baslik: "Azot uygulaması", eylem: `${ctx.gubre.bestDate} tarihinde ${ctx.gubre.recommendKgHa} kg N/ha uygula (parçalı)`, tarih: ctx.gubre.bestDate, miktar: ctx.gubre.recommendKgHa, birim: "kg N/ha", guven: 0.6, gerekce: `İhtiyaç ${ctx.gubre.needKgHa}, toprak katkısı ${ctx.gubre.soilSupplyKgHa} kg/ha. ${ctx.gubre.reason}.`, kaynaklar: ["FAO", "SoilGrids"] });
+      k.push({ tur: "gübre", baslik: "Azot uygulaması", eylem: `${ctx.gubre.bestDate} tarihinde ${(ctx.gubre.recommendKgHa / 10).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kg N/da uygula (parçalı)`, tarih: ctx.gubre.bestDate, miktar: Math.round(ctx.gubre.recommendKgHa) / 10, birim: "kg N/da", guven: 0.6, gerekce: `İhtiyaç ${ctx.gubre.needKgHa}, toprak katkısı ${ctx.gubre.soilSupplyKgHa} kg/ha. ${ctx.gubre.reason}.`, kaynaklar: ["FAO", "SoilGrids"] });
   } else {
     k.push({ tur: "izleme", baslik: "Sezon dışı", eylem: `${ctx.urun.ad} sezon dışında; ekim/budama planlamasına geç`, tarih: null, miktar: null, birim: null, guven: 0.9, gerekce: "FAO-56 ürün takvimine göre aktif büyüme dönemi değil.", kaynaklar: ["FAO-56"] });
   }
@@ -155,9 +157,12 @@ export function guard(out: AgentOutput, ctx: Context, mode: "ai" | "kural"): Gua
     if (x.tur === "sulama" && x.miktar != null && x.birim === "mm" && maxIrr > 0 && x.miktar > maxIrr * 1.3) {
       fixes.push(`"${x.baslik}": ${x.miktar} mm → ${maxIrr.toFixed(0)} mm (FAO-56 sınırı)`); x.miktar = +maxIrr.toFixed(1);
     }
-    if (x.tur === "gübre" && x.miktar != null && x.miktar > Math.max(ctx.gubre.recommendKgHa * 1.2, 0) ) {
-      const cap = Math.min(250, Math.round(ctx.gubre.recommendKgHa * 1.2));
-      fixes.push(`"${x.baslik}": ${x.miktar} → ${cap} kg N/ha (azot dengesi sınırı)`); x.miktar = cap;
+    // Nitrogen in the unit the decision uses (kg/da by default, kg/ha if the model still wrote hectares).
+    const perHa = /ha\b|hektar/i.test(x.birim ?? "");
+    const nLimit = (perHa ? 1 : 0.1) * ctx.gubre.recommendKgHa * 1.2;
+    if (x.tur === "gübre" && x.miktar != null && x.miktar > Math.max(nLimit, 0)) {
+      const cap = perHa ? Math.min(250, Math.round(nLimit)) : Math.min(25, Math.round(nLimit * 10) / 10);
+      fixes.push(`"${x.baslik}": ${x.miktar} → ${cap} ${perHa ? "kg N/ha" : "kg N/da"} (azot dengesi sınırı)`); x.miktar = cap;
     }
     if (ctx.urun.evre === "sezon dışı" && (x.tur === "sulama" || x.tur === "gübre") && (x.miktar ?? 0) > 0) {
       fixes.push(`"${x.baslik}": sezon dışında uygulama engellendi`); x.tur = "izleme"; x.miktar = null;
