@@ -1,4 +1,6 @@
-# 🧠 AGRI BRAIN: Otonom Tarım Karar Sistemi
+# AGRONOVA: Otonom Tarım Karar Sistemi
+
+![AGRONOVA](public/logo.png)
 
 **Yapay zekâ ile sürdürülebilir bir gelecek:** Türkiye'nin 81 ili için canlı iklim haritası ve çiftçi adına sulama, gübre, verim ve 2050 iklim uyumu kararları veren otonom yapay zekâ sistemi.
 
@@ -18,7 +20,7 @@
 4. **Harita:** Uydu görüntüsü üzerinde, kontrastı yüksek renklerle 81 il. Üstteki katmanlar: Anlık sıcaklık, Hissedilen, Nem, Su dengesi ve **Ürünler**. Ürünler menüsünde 8 grup ve 43 ürün var. Bir **grup** seçilince (ör. Tüm tahıllar) iller Türkiye üretimindeki paya göre yeşilden (çok) kırmızıya (az) boyanır. Tek bir **ürün** seçilince yetiştirilebilen iller koyu maviden (en uygun) buz mavisine, yetişmeyen iller griye boyanır. Sağ paneldeki katman kartı seçili katmanın anlamını ve ilk 5 ili gösterir.
 5. **Yapay zekâ asistanı (🤖 Yapay zekâ butonu):** "Nasıl yetiştiririm?" sekmesi seçili il ve ürün için toprak hazırlığından satışa kadar 8 aşamalı yetiştirme planı (tohum, ekim, gübre, sulama, bakım, hasat) çıkarır. "Sor" sekmesi ekrandaki verileri bilen bir sohbet asistanıdır. Groq API anahtarı girilmezse plan uygulamanın kendi verilerinden kurallarla hazırlanır.
 4. **Canlı Türkiye ısı haritası:** 81 ilin anlık sıcaklık, hissedilen sıcaklık ve nem verisi, su dengesi (yağış − buharlaşma) ve 2050'ye kadar beklenen ısınma katmanları.
-5. **AGRI BRAIN otonom karar döngüsü:**
+5. **AGRONOVA otonom karar döngüsü:**
 
 | Adım | Ne yapar |
 |---|---|
@@ -56,10 +58,12 @@ Bir servis cevap vermezse son başarılı veri kullanılır ve arayüzde "Önbel
 
 ## Windows masaüstü uygulaması
 
-AGRI BRAIN, Electron ile paketlenmiş bir Windows uygulamasıdır:
+AGRONOVA, Electron ile paketlenmiş bir Windows uygulamasıdır:
 
-- `AGRI BRAIN Setup 1.0.0.exe`: kurulum sihirbazı. Masaüstü ve Başlat menüsü kısayolu oluşturur.
-- `AGRI-BRAIN-1.0.0-tasinabilir.exe`: kurulum gerektirmez, çift tıklayınca açılır.
+- `AGRONOVA-Kurulum-1.0.0.exe`: kurulum sihirbazı. Masaüstü ve Başlat menüsü kısayolu oluşturur.
+- `AGRONOVA-1.0.0-tasinabilir.exe`: kurulum gerektirmez, çift tıklayınca açılır.
+
+Uygulamanın veri klasörü eski adla kalır: `%APPDATA%\AGRI BRAIN` (Groq anahtarı, sohbetler ve kayıtlı veri burada; ad değişseydi kaybolurdu).
 
 Uygulama imzasız olduğu için Windows SmartScreen ilk açılışta uyarı verebilir. "Ek bilgi" ve ardından "Yine de çalıştır" seçilmelidir.
 

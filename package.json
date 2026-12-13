@@ -34,7 +34,7 @@
   },
   "productName": "AGRI BRAIN",
   "description": "Türkiye için canlı veriyle çalışan otonom yapay zekâ tarım karar sistemi",
-  "author": "AGRI BRAIN ekibi",
+  "author": "AGRONOVA ekibi",
   "main": "electron/main.cjs",
   "build": {
     "appId": "com.agribrain.app",
@@ -58,10 +58,12 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "AGRI BRAIN"
+      "shortcutName": "AGRONOVA",
+      "uninstallDisplayName": "AGRONOVA",
+      "artifactName": "AGRONOVA-Kurulum-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "AGRI-BRAIN-${version}-tasinabilir.exe"
+      "artifactName": "AGRONOVA-${version}-tasinabilir.exe"
     }
   }
 }

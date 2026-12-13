@@ -49,7 +49,7 @@ export function computeWaterBalance({ annualPrecip, waterNeed, plantingMonths, m
     tips.push("Yoğun yağış sonrası mantar hastalıklarına karşı bitkileri izleyin.");
   } else {
     tips.push("Yağış ihtiyaca yakın; kurak dönemlerde destek sulaması yeterli.");
-    tips.push("Toprak nemini AGRI BRAIN'in 16 günlük su dengesiyle takip edin.");
+    tips.push("Toprak nemini AGRONOVA'nın 16 günlük su dengesiyle takip edin.");
   }
   return { currentBalance, status, requirement: waterNeed, effectiveRain, irrigationM3PerHa, regulationTips: tips };
 }

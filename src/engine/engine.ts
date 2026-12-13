@@ -1,4 +1,4 @@
-// AGRI BRAIN computation engine: deterministic, science-based numbers that the AI layer reasons over.
+// AGRONOVA computation engine: deterministic, science-based numbers that the AI layer reasons over.
 import { RULES } from "../config/agriRules";
 import { CROPS, type Crop } from "../data/crops";
 

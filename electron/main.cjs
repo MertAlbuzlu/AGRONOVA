@@ -1,4 +1,4 @@
-// AGRI BRAIN desktop shell: serves the built app (dist/) over a private app:// scheme
+﻿// AGRONOVA desktop shell: serves the built app (dist/) over a private app:// scheme
 // so fetch() of local data files works, and keeps the renderer sandboxed.
 const { app, BrowserWindow, Menu, net, protocol, shell } = require("electron");
 const path = require("node:path");
@@ -27,7 +27,7 @@ function createWindow() {
     height: 900,
     minWidth: 960,
     minHeight: 640,
-    title: "AGRI BRAIN",
+    title: "AGRONOVA",
     icon: path.join(DIST, "logo.png"), // AGRONOVA emblem: window and taskbar icon
     backgroundColor: "#f3f6f2",
     autoHideMenuBar: true,

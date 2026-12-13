@@ -121,7 +121,7 @@ export function evidenceFrom(ctx: AdvisorContext): Evidence {
     crops.push(`Kuraklık riski ${d.kuraklikRiski.toLocaleLowerCase("tr")}, iklimsel su dengesi ${d.suDengesi_mm_yil} mm/yıl`);
   }
   if (ctx.gecmis10Yil) { sources.add(`Geçmiş 10 yıl ölçümü (${ctx.gecmis10Yil.donem})`); weather.push(...ctx.gecmis10Yil.ozet); }
-  if (ctx.irrigationAnalysis) { sources.add("AGRI BRAIN sulama hesabı (FAO-33, tahmini)"); crops.push(`Sulama: ${ctx.irrigationAnalysis.oneriGerekcesi}`); }
+  if (ctx.irrigationAnalysis) { sources.add("AGRONOVA sulama hesabı (FAO-33, tahmini)"); crops.push(`Sulama: ${ctx.irrigationAnalysis.oneriGerekcesi}`); }
   ctx.activeRisks.forEach((r) => risks.push(`${r.tur} (${r.seviye}) – ${r.urun}, ${r.evre}: ${r.kosul}`));
   if (ctx.activeRisks.length || ctx.operationWindow) sources.add("Open-Meteo tahmin");
   if (ctx.operationWindow) risks.push(ctx.operationWindow.ozet);
@@ -184,7 +184,7 @@ export function ruleBasedAnswer(question: string, ctx: AdvisorContext): string {
 
 const ADVISOR_RULES = `
 
-Ek kurallar (AGRI BRAIN analiz modülleri):
+Ek kurallar (AGRONOVA analiz modülleri):
 - 'comparisonResult', 'waterDroughtAnalysis', 'activeRisks', 'operationWindow' ve 'activeScenario' uygulamanın kendi hesaplarıdır; ürün önerisi, su ve risk sorularında bunları kullan.
 - Sulama yöntemi sorularında 'irrigationAnalysis' içindeki sayıları aynen kullan; hasat miktarı (kg/dekar) veya su tasarrufu uydurma. tahminiVerim_kg_da null ise verim tahmini yapılamadığını, eksik verileri ve güven düzeyini söyle. Verimin toprak, gübre, çeşit, hastalık, iklim ve uygulama kalitesine de bağlı olduğunu belirt.
 - Olasılık, "normal mi", "her yıl böyle mi" gibi sorularda 'gecmis10Yil' içindeki ölçülmüş sıklıkları ve tahminin normale göre farkını kullan; bunlar geçmişe dayalıdır, kesin tahmin değildir.

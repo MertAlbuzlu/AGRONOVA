@@ -54,7 +54,7 @@ export function buildContext(p: Province, crop: Crop, now: Suitability, fut: Sui
   };
 }
 
-const SYSTEM = `Sen AGRI BRAIN'sin: Türkiye için otonom tarım karar ajanı. Yalnızca istenen JSON şemasında cevap ver.
+const SYSTEM = `Sen AGRONOVA'sın: Türkiye için otonom tarım karar ajanı. Yalnızca istenen JSON şemasında cevap ver.
 Sana bir ilin canlı hava verisi, 16 günlük tahmini, toprak verisi ve FAO-56 / FAO-33 standartlarıyla hesaplanmış sayılar JSON olarak verilecek.
 Görevin bu sayıları birlikte yorumlayıp çiftçi adına somut, tarihli kararlar vermek.
 

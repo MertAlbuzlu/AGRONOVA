@@ -316,7 +316,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
           </section>
 
           <section className="card">
-            <h3>AGRI BRAIN'e sor</h3>
+            <h3>AGRONOVA'ya sor</h3>
             {settings.apiKey ? (
               <ChatThread className="panel-thread" messages={chat} busy={asking} onSend={ask} placeholder="Ör. Neden bu hafta gübre yok?" />
             ) : <p className="muted small">Soru sormak için ⚙️ Ayarlar'dan Groq bağlantısı kurun.</p>}

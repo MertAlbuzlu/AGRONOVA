@@ -140,7 +140,7 @@ export function differenceFrom(a: IrrigationAnalysis, current: IrrigationMethod 
 /** Compact, explicitly named view for the Groq context: the model takes every number from here. */
 export function irrigationContext(a: IrrigationAnalysis, current: IrrigationMethod | null = null) {
   return {
-    not: "Bu sayılar AGRI BRAIN hesabıdır (tahmini). Sulama sorularında verim ve su tasarrufu sayılarını yalnızca buradan al. tahminiVerim_kg_da null ise kg/dekar değeri verme.",
+    not: "Bu sayılar AGRONOVA hesabıdır (tahmini). Sulama sorularında verim ve su tasarrufu sayılarını yalnızca buradan al. tahminiVerim_kg_da null ise kg/dekar değeri verme.",
     il: a.province, urun: a.crop,
     suIhtiyaci_mm_sezon: a.needMm, etkiliYagis_mm_sezon: a.effectiveRainMm, netSulamaIhtiyaci_m3_da: a.netIrrigationMm,
     sulamasizVerim_kg_da: a.rainfedYieldKgDa,

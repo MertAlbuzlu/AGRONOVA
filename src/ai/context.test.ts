@@ -54,8 +54,8 @@ describe("chat context sent to the model", () => {
     expect(g.sorulanUrunler[0]).toMatchObject({ urun: "Fındık", durum: "yetişir" });
     expect(c.eksikVeriler.join(" ")).not.toMatch(/seçili il yok/);
   });
-  it("system prompt carries the AGRI BRAIN rules", () => {
-    expect(CHAT_SYSTEM).toMatch(/AGRI BRAIN/);
+  it("system prompt carries the AGRONOVA rules", () => {
+    expect(CHAT_SYSTEM).toMatch(/AGRONOVA/);
     expect(CHAT_SYSTEM).toMatch(/Türkçe/);
     expect(CHAT_SYSTEM).toMatch(/buAyEkilebilir/);
     expect(CHAT_SYSTEM).toMatch(/Latince/);

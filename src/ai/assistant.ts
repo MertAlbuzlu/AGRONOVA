@@ -63,7 +63,7 @@ export function rulePlan(f: Facts): GrowPlan {
   const steps: PlanStep[] = [
     { asama: "Toprak hazırlığı", zaman: `${f.ekimDikim} öncesi`, yapilacaklar: ["Toprak analizi yaptırın (pH, organik madde, azot).", "Toprağı sürün, yabani otları temizleyin.", "Yanmış çiftlik gübresi karıştırın."], ipucu: "Analiz sonucuna göre gübre vermek maliyeti düşürür." },
     { asama: "Tohum / fide / fidan", zaman: `${f.ekimDikim} öncesi`, yapilacaklar: [seed], ipucu: "Devlet desteği için çiftçi kayıt sistemine (ÇKS) kayıt olun." },
-    { asama: "Ekim / dikim", zaman: f.ekimDikim, yapilacaklar: [`${f.urun} ${f.kisTipi} kışlı bölgede ${f.ekimDikim} arasında ${f.yontem === "fidan" || f.yontem === "fide" ? "dikilir" : "ekilir"}.`, "Toprak tavda (nemli ama çamur değil) iken çalışın."], ipucu: "Don beklenen günlerden kaçının; AGRI BRAIN 16 günlük tahmini gösterir." },
+    { asama: "Ekim / dikim", zaman: f.ekimDikim, yapilacaklar: [`${f.urun} ${f.kisTipi} kışlı bölgede ${f.ekimDikim} arasında ${f.yontem === "fidan" || f.yontem === "fide" ? "dikilir" : "ekilir"}.`, "Toprak tavda (nemli ama çamur değil) iken çalışın."], ipucu: "Don beklenen günlerden kaçının; AGRONOVA 16 günlük tahmini gösterir." },
     { asama: "Gübreleme", zaman: "Ekimde ve gelişme döneminde", yapilacaklar: f.azotKgHa != null ? [`Toplam yaklaşık ${f.azotKgHa} kg/ha azot (N) gerekir; topraktaki azotu düşün.`, "Azotu bölerek verin: ekimde, gelişmede ve çiçeklenme öncesi."] : ["Toprak analizine göre azot, fosfor ve potasyum verin.", "Gübreyi bölerek uygulayın."], ipucu: "Yağmurdan hemen önce gübre vermeyin; yıkanıp gider." },
     { asama: "Sulama", zaman: "Gelişme ve ürün döneminde", yapilacaklar: water, ipucu: `Su dengesi: ${f.su.durum}.` },
     { asama: "Bakım ve koruma", zaman: "Sezon boyunca", yapilacaklar: ["Yabani otla düzenli mücadele edin.", "Hastalık ve zararlıları haftada bir kontrol edin.", "Nem yüksekse mantar hastalıklarına karşı dikkatli olun."], ipucu: "İlaçlamayı İl Tarım Müdürlüğü uyarılarına göre yapın." },
@@ -77,7 +77,7 @@ export function rulePlan(f: Facts): GrowPlan {
   return { urun: f.urun, il: f.yer, ozet: `${f.yer} için ${f.urun} yetiştirme planı (${f.ekimDikim} ${f.yontem === "fidan" || f.yontem === "fide" ? "dikim" : "ekim"}, ${f.hasat} hasat).`, adimlar: steps, dikkat, kaynak: "kural tabanlı" };
 }
 
-const PLAN_SYSTEM = `Sen AGRI BRAIN'in tarım danışmanısın. Türkiye'de bir çiftçiye verilen ilde verilen ürünü sıfırdan nasıl yetiştireceğini adım adım anlat.
+const PLAN_SYSTEM = `Sen AGRONOVA'nın tarım danışmanısın. Türkiye'de bir çiftçiye verilen ilde verilen ürünü sıfırdan nasıl yetiştireceğini adım adım anlat.
 Sana uygulamanın gerçek verileri (TÜİK üretimi, ekim/hasat takvimi, su dengesi, azot ihtiyacı) JSON olarak verilecek. Bu sayılara dayan, uydurma.
 Aşamalar sırasıyla: ${STAGES.join(", ")}. Her aşama için zaman, 2-4 kısa yapılacak madde ve bir ipucu yaz.
 Dil: sade, kısa cümleler, teknik terimi açıklayarak. dikkat: en fazla 3 önemli uyarı (iklim uyumsuzluğu, su açığı, don vb.).
@@ -103,7 +103,7 @@ export async function aiPlan(apiKey: string, f: Facts): Promise<GrowPlan> {
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-export const CHAT_SYSTEM = `Sen AGRI BRAIN adlı akıllı tarım karar sisteminin tarımsal danışmanlık asistanısın.
+export const CHAT_SYSTEM = `Sen AGRONOVA adlı akıllı tarım karar sisteminin tarımsal danışmanlık asistanısın.
 Uzmanlık alanların: Türkiye tarımı, bölgesel ürün yetiştiriciliği, iklim ve meteoroloji, toprak, sulama, gübreleme, bitki hastalıkları ve zararlılar, ekim-hasat takvimi, sürdürülebilir tarım, su ve enerji tasarrufu.
 
 Nasıl yazmalısın:
@@ -118,7 +118,7 @@ Verileri nasıl kullanmalısın:
 - 'Veri bulunamadı' veya 'eksik veri' diye cevaba başlama ve eksik verileri liste hâlinde sayma. Eksik bir veri (ör. toprak analizi) cevabı gerçekten etkiliyorsa en sonda tek cümleyle öner.
 - Su dengesi ve iklim ortalamaları tahmindir; önemliyse bunu kısaca belirt. Don, kuraklık, hastalık gibi riskleri açıkça yaz.
 - Sayı, ilaç dozu veya fiyat uydurma; kesin doz için İl Tarım ve Orman Müdürlüğü'ne veya ziraat mühendisine yönlendir.
-- Soru tarım dışındaysa kibarca AGRI BRAIN'in tarım danışmanı olduğunu söyle ve tarımla ilgili nasıl yardım edebileceğini belirt.`;
+- Soru tarım dışındaysa kibarca AGRONOVA'nın tarım danışmanı olduğunu söyle ve tarımla ilgili nasıl yardım edebileceğini belirt.`;
 
 export function aiChat(apiKey: string, context: unknown, history: ChatMessage[]): Promise<string> {
   return generate(apiKey, { system: `${CHAT_SYSTEM}
