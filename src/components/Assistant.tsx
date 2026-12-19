@@ -56,8 +56,13 @@ export default function Assistant({ open, onClose, tab, onTab, ai, crop, place }
   const [chatBusy, setChatBusy] = useState(false);
   useEffect(() => { if (loaded.current) saveChatsAsync(chats); }, [chats]);
 
-  useEffect(() => { if (product) setCropKey(product); }, [product]);
-  useEffect(() => { setPlan(null); setErr(null); }, [cropKey, profile?.ilId, district?.id]);
+  // Adjusted while rendering (not in effects): follow the product picked elsewhere, and drop a plan made for another
+  // crop or place, so a stale plan is never painted.
+  const [followed, setFollowed] = useState(product);
+  if (followed !== product) { setFollowed(product); if (product) setCropKey(product); }
+  const planFor = { cropKey, ilId: profile?.ilId, districtId: district?.id };
+  const [madeFor, setMadeFor] = useState(planFor);
+  if (madeFor.cropKey !== planFor.cropKey || madeFor.ilId !== planFor.ilId || madeFor.districtId !== planFor.districtId) { setMadeFor(planFor); setPlan(null); setErr(null); }
 
   if (!open) return null;
   const p = profile && cropKey ? profile.productSuitabilityMap[cropKey] : null;

@@ -22,6 +22,7 @@ import { IrrigationCard } from "./IrrigationCard";
 import { HistoryCard } from "./HistoryCard";
 
 import { PANEL_TABS, type PanelTab } from "./panelTabs";
+import { useToday } from "../hooks/useToday";
 export type { PanelTab };
 export interface ModuleProps {
   dashboard: Dashboard; tab: PanelTab; onTab: (t: PanelTab) => void;
@@ -80,8 +81,12 @@ export default function Panel({ place, crop: cropProps, settings, layerInfo, onC
   const [log, setLog] = useState<LogEntry[]>([]);
   const [chat, setChat] = useState<ThreadMessage[]>([]);
   const [asking, setAsking] = useState(false);
+  const today = useToday();
 
-  useEffect(() => { setCropId(productEngine ?? rankedNow[0].crop.id); setResult(null); setStep(-1); setChat([]); setLog([]); }, [province.id]);
+  // A new place starts clean: its own crop, no loop result, no chat or log. Reset while rendering, so the old place's
+  // result is never painted for the new one.
+  const [shownFor, setShownFor] = useState(province.id);
+  if (shownFor !== province.id) { setShownFor(province.id); setCropId(productEngine ?? rankedNow[0].crop.id); setResult(null); setStep(-1); setChat([]); setLog([]); }
 
   // A second click before React re-renders the disabled button would start a second loop that overwrites the first.
   const inFlight = useRef(false);
@@ -132,8 +137,8 @@ export default function Panel({ place, crop: cropProps, settings, layerInfo, onC
 
   const crop = cropById(cropId);
   // Crops that are in their growing season today and suit this place: one click away when the chosen crop is out of season.
-  const inSeasonNow = CROPS.filter((c) => stageOn(c, new Date()).inSeason && suitability(c, province.climate.now).score >= 50).slice(0, 5);
-  const st = stageOn(crop, new Date());
+  const inSeasonNow = CROPS.filter((c) => stageOn(c, today).inSeason && suitability(c, province.climate.now).score >= 50).slice(0, 5);
+  const st = stageOn(crop, today);
   const running = step >= 0 && step < 5;
 
   return (
