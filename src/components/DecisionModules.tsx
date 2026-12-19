@@ -8,6 +8,7 @@ import { DROUGHT_LABEL, type AlternativesResult, type DroughtAnalysis, type Sust
 import { RISK_LABEL, WINDOW_LABEL, type OperationWindow, type RiskReport } from "../modules/agriRiskService";
 import { isBase, presets, type Scenario, type ScenarioResult } from "../modules/climateScenarioService";
 import type { ClimateSummary } from "../engine/engine";
+import { DEMO_TARGET } from "../demo/demoSteps";
 
 const ScenarioTag = ({ s }: { s: Scenario }) => (isBase(s) ? null : <span className="badge scen" title="Senaryo hesabı, gerçek ölçüm değil">Senaryo +{s.dT}°C, %{s.dP} yağış</span>);
 
@@ -89,7 +90,7 @@ function Bar({ score, label, title, strong }: { score: number; label: string; ti
 export function WaterDroughtCard({ drought, alt, scenario, onPick }: { drought: DroughtAnalysis | null; alt: AlternativesResult | null; scenario: Scenario; onPick: (k: string) => void }) {
   if (!drought) return null;
   return (
-    <section className="card" id="su">
+    <section className="card" id={DEMO_TARGET.water}>
       <h3>💧 Su ve kuraklık <ScenarioTag s={scenario} /></h3>
       <div className="drought">
         <span className={`risk-pill ${drought.droughtRiskLevel}`}>Kuraklık riski: {DROUGHT_LABEL[drought.droughtRiskLevel]}</span>
@@ -221,7 +222,7 @@ export function ScenarioSimulator({ climate, scenario, onScenario, result }: { c
     ["35 °C+ gün", now.hotDays, sim.hotDays, "gün"],
   ] : [];
   return (
-    <section className="card" id="senaryo">
+    <section className="card" id={DEMO_TARGET.scenario}>
       <h3>🔮 Gelecek senaryosu (what-if)</h3>
       <div className="presets">
         {ps.map((p) => (

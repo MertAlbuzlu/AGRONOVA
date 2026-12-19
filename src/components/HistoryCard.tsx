@@ -1,5 +1,6 @@
 // "Son 10 yıl ve bugün": renders historyService results (forecast vs normal, this month's frequencies, yearly bars).
 import type { ClimateHistory, HistoryInsight } from "../modules/historyService";
+import { DEMO_TARGET } from "../demo/demoSteps";
 
 const f1 = (x: number) => x.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
 const signed = (x: number, u: string) => `${x > 0 ? "+" : ""}${f1(x)}${u}`;
@@ -10,7 +11,7 @@ export function HistoryCard({ insight: x, history: h, place }: { insight: Histor
   const meanP = h.years.reduce((s, y) => s + y.p, 0) / h.years.length;
   const meanT = h.years.reduce((s, y) => s + y.t, 0) / h.years.length;
   return (
-    <section className="card" id="gecmis">
+    <section className="card" id={DEMO_TARGET.history}>
       <h3>📈 Son 10 yıl ve bugün <span className="muted small">· {place}, {x.period}</span></h3>
       <div className="metrics3">
         <div><span className="muted small">16 gün sıcaklık</span><b className={x.forecast && x.forecast.dT >= 1 ? "bad-text" : ""}>{x.forecast ? signed(x.forecast.dT, " °C") : "—"}</b><span className="small muted">aynı dönemin normaline göre</span></div>

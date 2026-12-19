@@ -1,6 +1,6 @@
 // Leaflet map of the 81 provinces over satellite imagery, with the selected province's districts drawn on top. Colours, legend and tooltip line come from the caller
 // (see map/layers.ts), so the map knows nothing about weather or crops.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Legend } from "../map/layers";
@@ -43,7 +43,8 @@ export default function MapView({ provinces, current, fill, legend, tooltipLines
   const esri = useRef<L.TileLayer | null>(null);
   const [basemap, setBasemap] = useState<Basemap>(() => (storeGet("ab-basemap") === "nasa" ? "nasa" : "esri"));
   const props = useRef({ provinces, current, fill, tooltipLines, selected, onSelect, districtFill, districtCurrent, selectedDistrict, onDistrict });
-  props.current = { provinces, current, fill, tooltipLines, selected, onSelect, districtFill, districtCurrent, selectedDistrict, onDistrict };
+  // Latest props for Leaflet's callbacks; a layout effect runs before every effect below, so they never see stale ones.
+  useLayoutEffect(() => { props.current = { provinces, current, fill, tooltipLines, selected, onSelect, districtFill, districtCurrent, selectedDistrict, onDistrict }; });
 
   const style = (id: number): L.PathOptions => {
     const sel = props.current.selected === id;

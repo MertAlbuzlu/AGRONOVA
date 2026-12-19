@@ -15,11 +15,19 @@ export interface AdvisorContext {
   selectedProvince: { il: string; ilce?: string | null; iklimKaynagi?: string; kisTipi: string | null; iklim: { yillikYagis_mm: number; ortSicaklik_C: number; donGunu: number; sicakGun35: number } | null } | null;
   liveWeather: { kaynak: string; sicaklik_C: number; hissedilen_C: number; nem_yuzde: number; ruzgar_kmh: number; yagis_mm: number } | null;
   topCrops: { urun: string; skor: number; suIhtiyaci_mm: number; uretim_ton: number }[]; // skor: 0-100 overall suitability, higher is better
-  comparisonResult: { kapsam: string; skorAciklamasi: string; kazanan: string | null; gerekce: string; urunler: { urun: string; suIhtiyaci_mm_sezon: number; toplamSkor: number; suVerimliligiSkoru: number; iklimDayanikliligiSkoru: number; kosulUyumuSkoru: number; donemUygunluguSkoru: number }[]; belirsizlik: string[] } | null;
+  comparisonResult: {
+    kapsam: string; skorAciklamasi: string; kazanan: string | null; gerekce: string;
+    urunler: { urun: string; suIhtiyaci_mm_sezon: number; toplamSkor: number; suVerimliligiSkoru: number; iklimDayanikliligiSkoru: number; kosulUyumuSkoru: number; donemUygunluguSkoru: number }[];
+    belirsizlik: string[];
+  } | null;
   waterDroughtAnalysis: { kuraklikRiski: string; suDengesi_mm_yil: number; yagis_mm: number; et0_mm: number; et0Tahmini: boolean; alternatifOneri: string | null } | null;
   activeRisks: { tur: string; seviye: string; urun: string; evre: string; kosul: string; onlem: string }[];
   operationWindow: { ozet: string } | null;
-  activeScenario: { sicaklikDegisimi_C: number; yagisDegisimi_yuzde: number; not: string; senaryoIklimi: { ortSicaklik_C: number; yillikYagis_mm: number; suDengesi_mm_yil: number; kuraklikRiski: string; sicakGun35: number }; riskAltindakiler: string[]; dayanikliAlternatifler: string[] } | null;
+  activeScenario: {
+    sicaklikDegisimi_C: number; yagisDegisimi_yuzde: number; not: string;
+    senaryoIklimi: { ortSicaklik_C: number; yillikYagis_mm: number; suDengesi_mm_yil: number; kuraklikRiski: string; sicakGun35: number };
+    riskAltindakiler: string[]; dayanikliAlternatifler: string[];
+  } | null;
   gecmis10Yil: HistoryContext | null; // measured frequencies of the last 10 years and how the forecast compares
   irrigationAnalysis: IrrigationContext | null; // irrigation method comparison (water, savings, estimated yield)
   eksikVeriler: string[];
@@ -56,15 +64,26 @@ export function buildAdvisorContext(i: AdvisorInput): AdvisorContext {
   const ranking = sr ? Object.values(sr.baseScores).filter((s) => s.grows).sort((a, b) => b.overall - a.overall).slice(0, 5) : [];
   const realDrought = sr ? (i.drought ? sr.baseDrought : null) : i.drought;
   return {
-    selectedProvince: i.province ? { il: i.province, ilce: i.district ?? null, iklimKaynagi: i.district ? `${i.district} ilçe merkezi, NASA POWER 2016–2025 (üretim verisi il geneli, TÜİK)` : "il merkezi, NASA POWER 2016–2025", kisTipi: i.regime, iklim: c ? { yillikYagis_mm: c.annualPrecip, ortSicaklik_C: c.meanTemp, donGunu: c.frostDays, sicakGun35: c.hotDays } : null } : null,
-    liveWeather: i.weather ? { kaynak: i.weatherCached ? "Open-Meteo (son kayıt, canlı değil)" : "Open-Meteo (canlı)", sicaklik_C: i.weather.temp, hissedilen_C: i.weather.feels, nem_yuzde: i.weather.humidity, ruzgar_kmh: i.weather.wind, yagis_mm: i.weather.precip } : null,
+    selectedProvince: i.province ? {
+      il: i.province, ilce: i.district ?? null,
+      iklimKaynagi: i.district ? `${i.district} ilçe merkezi, NASA POWER 2016–2025 (üretim verisi il geneli, TÜİK)` : "il merkezi, NASA POWER 2016–2025",
+      kisTipi: i.regime,
+      iklim: c ? { yillikYagis_mm: c.annualPrecip, ortSicaklik_C: c.meanTemp, donGunu: c.frostDays, sicakGun35: c.hotDays } : null,
+    } : null,
+    liveWeather: i.weather ? {
+      kaynak: i.weatherCached ? "Open-Meteo (son kayıt, canlı değil)" : "Open-Meteo (canlı)",
+      sicaklik_C: i.weather.temp, hissedilen_C: i.weather.feels, nem_yuzde: i.weather.humidity, ruzgar_kmh: i.weather.wind, yagis_mm: i.weather.precip,
+    } : null,
     topCrops: ranking.map((s) => ({ urun: s.name, skor: s.overall, suIhtiyaci_mm: sr!.baseProfile.productSuitabilityMap[s.key].waterBalance.requirement, uretim_ton: Math.round(sr!.baseProfile.productSuitabilityMap[s.key].localTon) })),
     comparisonResult: i.comparison ? {
       kapsam: scen ? `senaryo (+${i.scenario.dT} °C, %${i.scenario.dP} yağış) — bugünkü değil` : "bugünkü iklim",
       kazanan: i.comparison.winner ? i.comparison.crops.find((x) => x.key === i.comparison!.winner)!.name : null,
       gerekce: i.comparison.reason,
       skorAciklamasi: "Tüm skorlar 0-100 arasıdır ve yüksek skor daha iyidir. suVerimliligiSkoru yüksekse ürün az su ister; düşükse çok su ister (gerçek ihtiyaç suIhtiyaci_mm_sezon alanında).",
-      urunler: i.comparison.crops.map((x) => ({ urun: x.name, suIhtiyaci_mm_sezon: sr!.profile.productSuitabilityMap[x.key].waterBalance.requirement, toplamSkor: x.overall, suVerimliligiSkoru: x.dims.water.score, iklimDayanikliligiSkoru: x.dims.resilience.score, kosulUyumuSkoru: x.dims.conditions.score, donemUygunluguSkoru: x.dims.season.score })),
+      urunler: i.comparison.crops.map((x) => ({
+        urun: x.name, suIhtiyaci_mm_sezon: sr!.profile.productSuitabilityMap[x.key].waterBalance.requirement, toplamSkor: x.overall,
+        suVerimliligiSkoru: x.dims.water.score, iklimDayanikliligiSkoru: x.dims.resilience.score, kosulUyumuSkoru: x.dims.conditions.score, donemUygunluguSkoru: x.dims.season.score,
+      })),
       belirsizlik: i.comparison.missing,
     } : null,
     waterDroughtAnalysis: realDrought ? {
@@ -162,7 +181,8 @@ export function ruleBasedAnswer(question: string, ctx: AdvisorContext): string {
     const d = ctx.waterDroughtAnalysis;
     if (!d) return `${il} için su analizi kapalı veya veri yok.`;
     return [`${il} için kuraklık riski **${d.kuraklikRiski.toLocaleLowerCase("tr")}** (yıllık yağış ${d.yagis_mm} mm, buharlaşma ihtiyacı ${d.et0_mm} mm).`,
-      d.alternatifOneri ?? "Seçili ürün için su baskısı yok; daha az su isteyen ürünler: " + top.slice().sort((a, b) => a.suIhtiyaci_mm - b.suIhtiyaci_mm).slice(0, 3).map((c) => `${c.urun} (${c.suIhtiyaci_mm} mm)`).join(", ") + "."].join("\n");
+      d.alternatifOneri ?? "Seçili ürün için su baskısı yok; daha az su isteyen ürünler: "
+        + top.slice().sort((a, b) => a.suIhtiyaci_mm - b.suIhtiyaci_mm).slice(0, 3).map((c) => `${c.urun} (${c.suIhtiyaci_mm} mm)`).join(", ") + "."].join("\n");
   }
   if (has(question, /ilaçla|ekim.*uygun|uygun mu|bu hafta|önümüzdeki|hava/)) {
     const parts = [ctx.operationWindow?.ozet ?? "Saatlik tahmin olmadığı için operasyon penceresi hesaplanamadı."];
@@ -205,7 +225,10 @@ export async function askAdvisor(apiKey: string, fullContext: AdvisorContext, hi
     const { answer, confidence } = parseAdvisorReply(raw);
     // The model wrote only the confidence line (or nothing usable): answer from the same data instead of an empty bubble.
     if (!answer.trim()) return fallback("Yapay zekâ boş cevap verdi; cevap uygulamanın kurallarıyla hazırlandı.");
-    return { text: answer, source: "ai", confidence: confidence ?? dataConfidence(context), evidence, notice: null, call: lastCallInfo(), check: checkNumbers(answer, context), contextFields: Object.values(context).filter((v) => v != null && !(Array.isArray(v) && !v.length)).length };
+    return {
+      text: answer, source: "ai", confidence: confidence ?? dataConfidence(context), evidence, notice: null, call: lastCallInfo(), check: checkNumbers(answer, context),
+      contextFields: Object.values(context).filter((v) => v != null && !(Array.isArray(v) && !v.length)).length,
+    };
   } catch (e) {
     return fallback(`Groq yanıt vermedi (${(e as Error).message}) — kural tabanlı cevap gösteriliyor.`);
   }
@@ -215,17 +238,30 @@ export async function askAdvisor(apiKey: string, fullContext: AdvisorContext, hi
 // `crop`: the crop the autonomous loop ran for. When given, step 3 describes that crop instead of the comparison set,
 // so the trace always matches the crop the user chose in the loop.
 export interface TraceCrop { name: string; needMm: number; effectiveRainMm: number; method: string; irrigationMm: number }
-export function buildDecisionTrace(i: { province: string; weather: Current | null; drought: DroughtAnalysis | null; comparison: ComparisonResult | null; alternatives: AlternativesResult | null; risks: RiskReport | null; mode: "ai" | "kural"; decisions: number; crop?: TraceCrop | null }): string[] {
+export function buildDecisionTrace(i: {
+  province: string; weather: Current | null; drought: DroughtAnalysis | null; comparison: ComparisonResult | null;
+  alternatives: AlternativesResult | null; risks: RiskReport | null; mode: "ai" | "kural"; decisions: number; crop?: TraceCrop | null;
+}): string[] {
   const steps: string[] = [];
   const place = i.province.includes("›") ? `${i.province} ilçesinin` : `${i.province} ilinin`;
   steps.push(i.weather ? `${place} anlık sıcaklık (${i.weather.temp} °C) ve nem (%${i.weather.humidity}) verileri alındı (Open-Meteo).` : `${i.province} için anlık hava verisi alınamadı; iklim ortalamalarıyla devam edildi.`);
-  steps.push(i.drought ? `Bölgesel yağış (${i.drought.annualPrecip} mm/yıl) ve su dengesi (${i.drought.waterBalance} mm/yıl) analiz edildi: kuraklık riski ${DROUGHT_LABEL[i.drought.droughtRiskLevel].toLocaleLowerCase("tr")}.` : "Su dengesi analizi kapalı veya veri yok.");
+  steps.push(i.drought
+    ? `Bölgesel yağış (${i.drought.annualPrecip} mm/yıl) ve su dengesi (${i.drought.waterBalance} mm/yıl) analiz edildi: kuraklık riski ${DROUGHT_LABEL[i.drought.droughtRiskLevel].toLocaleLowerCase("tr")}.`
+    : "Su dengesi analizi kapalı veya veri yok.");
   const c = i.crop;
   if (c) {
     const gap = c.needMm - c.effectiveRainMm;
-    steps.push(`${c.name} için sezonluk su ihtiyacı ${c.needMm} mm (${c.needMm} m³/dekar), etkili yağış ${c.effectiveRainMm} mm: ${gap > 0 ? `${gap} mm açık var` : "yağış ihtiyacı karşılıyor"}. 16 günlük planda ${Math.round(c.irrigationMm)} mm sulama (${c.method}).`);
-  } else steps.push(i.comparison && i.comparison.crops.length ? `Seçilen ürünlerin su ihtiyacı karşılaştırıldı: ${i.comparison.crops.map((c) => `${c.name} ${c.dims.water.detail.split(" ·")[0]}`).join(", ")}.` : "Karşılaştırılacak ürün seçilmedi.");
-  steps.push(i.risks ? (i.risks.dataMissing ? "Fenolojik riskler kontrol edilemedi: tahmin verisi yok." : `Fenolojik riskler kontrol edildi (${i.risks.stage === "Sezon dışı" ? "ürün şu an ekili değil" : `${i.risks.stage.toLocaleLowerCase("tr")} evresi`}): ${i.risks.risks.length ? i.risks.risks.map((r) => `${RISK_LABEL[r.type]} (${r.level === "YUKSEK" ? "yüksek" : "orta"})`).join(", ") : "aktif uyarı yok"}.`) : "Risk modülü kapalı.");
+    steps.push(`${c.name} için sezonluk su ihtiyacı ${c.needMm} mm (${c.needMm} m³/dekar), etkili yağış ${c.effectiveRainMm} mm: ${
+      gap > 0 ? `${gap} mm açık var` : "yağış ihtiyacı karşılıyor"}. 16 günlük planda ${Math.round(c.irrigationMm)} mm sulama (${c.method}).`);
+  } else steps.push(i.comparison && i.comparison.crops.length
+    ? `Seçilen ürünlerin su ihtiyacı karşılaştırıldı: ${i.comparison.crops.map((c) => `${c.name} ${c.dims.water.detail.split(" ·")[0]}`).join(", ")}.`
+    : "Karşılaştırılacak ürün seçilmedi.");
+  steps.push(i.risks
+    ? (i.risks.dataMissing
+      ? "Fenolojik riskler kontrol edilemedi: tahmin verisi yok."
+      : `Fenolojik riskler kontrol edildi (${i.risks.stage === "Sezon dışı" ? "ürün şu an ekili değil" : `${i.risks.stage.toLocaleLowerCase("tr")} evresi`}): ${
+        i.risks.risks.length ? i.risks.risks.map((r) => `${RISK_LABEL[r.type]} (${r.level === "YUKSEK" ? "yüksek" : "orta"})`).join(", ") : "aktif uyarı yok"}.`)
+    : "Risk modülü kapalı.");
   const alt = i.alternatives?.alternatives[0];
   steps.push(alt ? `Sürdürülebilir alternatif belirlendi: ${alt.name} (tahmini %${alt.savingPct} su tasarrufu).` : "Su baskısı olmadığı veya daha az su isteyen uygun ürün bulunmadığı için alternatif önerilmedi.");
   steps.push(`${i.mode === "ai" ? "Yapay zekâ (Groq)" : "Kural tabanlı motor"} ${i.decisions} karar önerisi oluşturdu; güvenlik kurallarıyla denetlendi.`);

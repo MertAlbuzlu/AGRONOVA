@@ -1,28 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CROPS, cropById } from "../data/crops";
-import { forecastYield, planFertilizer, planIrrigation, rankCrops, stageOn, suitability, type IrrigationPlan } from "../engine/engine";
+import { rankCrops, stageOn, suitability } from "../engine/engine";
 import { analyzeIrrigation, IRRIGATION_METHODS, methodLabel, type IrrigationMethod } from "../modules/irrigationAnalysisService";
 import { MONTH_NAMES } from "../domain/calendar";
-import { askAgent, buildContext, decideWithAI, decideWithRules, guard, type Context, type Decision, type Guarded } from "../ai/agent";
-import { forecast, soil, weatherText, type Current, type District, type Province } from "../services/live";
+import { askAgent, type Decision } from "../ai/agent";
+import { runAutonomousLoop, type DecisionStatus, type LoopResult } from "../ai/autonomousLoop";
+import { weatherText, type Current, type District, type Province } from "../services/live";
 import ForecastChart from "./ForecastChart";
 import ChatThread, { nowTime, type ThreadMessage } from "./ChatThread";
 import LocalAgri from "./LocalAgri";
 import { ProductSidebar } from "./ProductViews";
 import type { ProvinceProfile } from "../domain/profile";
-import { localShare, recommend, topByTon, type AgriData } from "../engine/planting";
+import type { AgriData } from "../engine/planting";
 import type { Settings } from "./SettingsDialog";
 import { FEATURES, RULES, type OperationType } from "../config/agriRules";
 import type { Dashboard } from "../modules/dashboard";
 import type { Scenario } from "../modules/climateScenarioService";
-import { buildDecisionTrace, type TraceCrop } from "../modules/aiAdvisorService";
-import { cropRisks, type RiskReport } from "../modules/agriRiskService";
-import { lowerWaterAlternatives, type AlternativesResult } from "../modules/waterDroughtService";
+import { buildDecisionTrace } from "../modules/aiAdvisorService";
 import { ComparisonPanel, RiskCard, ScenarioSimulator, WaterDroughtCard } from "./DecisionModules";
 import { IrrigationCard } from "./IrrigationCard";
 import { HistoryCard } from "./HistoryCard";
 
 import { PANEL_TABS, type PanelTab } from "./panelTabs";
+import { useToday } from "../hooks/useToday";
 export type { PanelTab };
 export interface ModuleProps {
   dashboard: Dashboard; tab: PanelTab; onTab: (t: PanelTab) => void;
@@ -39,16 +39,24 @@ const STEP_INFO = [
   "Güvenlik kuralları: fiziksel ve yasal sınırlar kontrol ediliyor",
   "Otonomi seviyesine göre kararlar çiftçinin planına ekleniyor (tarla ekipmanına komut gönderilmez)",
 ];
-type Status = "bekliyor" | "uygulandı" | "reddedildi";
+type Status = DecisionStatus;
 interface LogEntry { time: string; text: string }
 
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) : "—");
 const TYPE_ICON: Record<Decision["tur"], string> = { sulama: "💧", gübre: "🧪", koruma: "🛡️", ürün: "🌱", izleme: "👁️" };
 
 export interface DistrictInfo { name: string; status: "loading" | "ok" | "error"; error: string | null; coastal?: boolean }
-export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onPlan, layerInfo, onClose, modules: m, district = null, onClearDistrict, districts = null, onDistrict }: {
+/** The open place: province (or district centre), its live weather and the district picker. */
+export interface PanelPlace {
+  province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null;
   district?: DistrictInfo | null; onClearDistrict?: () => void; districts?: District[] | null; onDistrict?: (id: number | null) => void;
-  modules: ModuleProps; onPlan: (cropKey?: string) => void; layerInfo: React.ReactNode; province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
+}
+/** Crop data and the selected product. */
+export interface PanelCrop { agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onPlan: (cropKey?: string) => void }
+export default function Panel({ place, crop: cropProps, settings, layerInfo, onClose, modules: m }: {
+  place: PanelPlace; crop: PanelCrop; settings: Settings; layerInfo: React.ReactNode; onClose: () => void; modules: ModuleProps }) {
+  const { province, current, district = null, onClearDistrict, districts = null, onDistrict } = place;
+  const { agri, profile, product, onSelectProduct, onPlan } = cropProps;
   const rankedNow = useMemo(() => rankCrops(province.climate.now), [province]);
   const rankedFut = useMemo(() => rankCrops(province.climate.y2050), [province]);
   const [cropId, setCropId] = useState(rankedNow[0].crop.id);
@@ -68,67 +76,47 @@ export default function Panel({ province, current, settings, agri, profile, prod
   const [step, setStep] = useState(-1);
   const [error, setError] = useState<string | null>(null);
   // `trace`: water need, risks and alternatives of the loop's own crop, captured when it ran (not the panel's comparison set).
-  const [result, setResult] = useState<{ ctx: Context; plan: IrrigationPlan; out: Guarded; fetchedAt: string; cached: boolean; trace: { crop: TraceCrop | null; risks: RiskReport | null; alternatives: AlternativesResult | null } } | null>(null);
+  const [result, setResult] = useState<LoopResult | null>(null);
   const [status, setStatus] = useState<Status[]>([]);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [chat, setChat] = useState<ThreadMessage[]>([]);
   const [asking, setAsking] = useState(false);
+  const today = useToday();
 
-  useEffect(() => { setCropId(productEngine ?? rankedNow[0].crop.id); setResult(null); setStep(-1); setChat([]); setLog([]); }, [province.id]);
+  // A new place starts clean: its own crop, no loop result, no chat or log. Reset while rendering, so the old place's
+  // result is never painted for the new one.
+  const [shownFor, setShownFor] = useState(province.id);
+  if (shownFor !== province.id) { setShownFor(province.id); setCropId(productEngine ?? rankedNow[0].crop.id); setResult(null); setStep(-1); setChat([]); setLog([]); }
+
+  // A second click before React re-renders the disabled button would start a second loop that overwrites the first.
+  const inFlight = useRef(false);
+  // Each run gets a token; switching province or district retires it, so a loop still running for the old place
+  // never writes its result into the new place's panel, and the new place can start its own loop at once.
+  const runToken = useRef(0);
+  useEffect(() => { runToken.current++; inFlight.current = false; }, [province.id]);
 
   const addLog = (text: string) => setLog((l) => [{ time: new Date().toLocaleTimeString("tr-TR"), text }, ...l]);
 
   async function run() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const token = ++runToken.current;
+    const isLatest = () => token === runToken.current;
     setError(null); setResult(null); setChat([]);
-    const crop = cropById(cropId);
     try {
-      setStep(0);
-      const [fc, sl] = await Promise.all([forecast(province), soil(province)]);
-      setStep(1);
-      const st = stageOn(crop, new Date());
-      const now = suitability(crop, province.climate.now), fut = suitability(crop, province.climate.y2050);
-      // Real production beats the simplified climate model: if TÜİK shows the crop is grown here,
-      // lift today's suitability and keep only the model's 2050 change on top of it.
-      const local = agri ? localShare(agri, province.name, crop.id) : 0;
-      const evidence = local >= 1 ? 85 : local > 0 ? 70 : 0;
-      if (evidence > now.score) {
-        const delta = fut.score - now.score;
-        now.score = evidence;
-        now.limits = now.limits.filter((l) => l.includes("sulama"));
-        fut.score = Math.max(0, Math.min(100, evidence + delta));
-      }
-      const plan = planIrrigation(crop, sl, fc.data.days, fc.data.soilMoisture, "damla", RULES.irrigation.methods[method].efficiency);
-      const y = forecastYield(crop, now.score, plan);
-      const f = planFertilizer(crop, sl, y.potential, fc.data.days, st);
-      const month = new Date().getMonth() + 1;
-      const extra = agri ? {
-        ilUretimi: topByTon(agri, province.name, 8).map((c) => ({ urun: c.name, ton: Math.round(c.ton), turkiyePayi: +c.share.toFixed(1) })),
-        ekimOnerileri: recommend(agri, province.name, province.climate.now, province.climate.y2050, month).slice(0, 8).map((r) => ({ urun: r.crop.name, zaman: r.when, etiketler: r.tags, yeterlilik: r.selfPercent == null ? null : Math.round(r.selfPercent) })),
-      } : {};
-      const ctx = buildContext({ ...province, name: placeLabel }, crop, now, fut, { now: rankedNow, fut: rankedFut }, st, current, sl, plan, y, f, methodLabel(method), extra);
-      setStep(2);
-      let out, mode: "ai" | "kural" = "kural";
-      if (settings.apiKey) {
-        try { out = await decideWithAI(settings.apiKey, ctx); mode = "ai"; }
-        catch (e) { setError(`Yapay zekâ çağrısı başarısız, kural tabanlı motora geçildi: ${(e as Error).message}`); out = decideWithRules(ctx); }
-      } else out = decideWithRules(ctx);
-      setStep(3);
-      const g = guard(out, ctx, mode);
-      setStep(4);
-      // Level 3: auto-apply confident decisions; level 2: wait for approval; level 1: advisory only.
-      const s: Status[] = g.kararlar.map((d) => (settings.autonomy === 3 && d.guven >= 0.6 ? "uygulandı" : "bekliyor"));
-      setStatus(s);
-      const trace = {
-        crop: loopCatalog ? { name: crop.name, needMm: loopCatalog.waterBalance.requirement, effectiveRainMm: loopCatalog.waterBalance.effectiveRain, method: methodLabel(method), irrigationMm: plan.totalGross } : null,
-        risks: loopCatalog ? cropRisks(loopCatalog, fc.data.days) : null,
-        alternatives: loopCatalog && profile ? lowerWaterAlternatives(profile, loopCatalog.crop.key, m.dashboard.drought) : null,
-      };
-      setResult({ ctx, plan, out: g, fetchedAt: fc.fetchedAt, cached: fc.cached, trace });
-      g.kararlar.forEach((d, i) => s[i] === "uygulandı" && addLog(`Otomatik plana eklendi: ${d.baslik} (güven %${Math.round(d.guven * 100)})`));
-      g.duzeltmeler.forEach((x) => addLog(`Güvenlik düzeltmesi: ${x}`));
+      const r = await runAutonomousLoop(
+        { province, placeLabel, cropId, method, agri, current, ranked: { now: rankedNow, fut: rankedFut }, loopCatalog, profile, drought: m.dashboard.drought, apiKey: settings.apiKey, autonomy: settings.autonomy },
+        { onStep: (s) => { if (isLatest()) setStep(s); }, onAiFallback: (e) => { if (isLatest()) setError(e); } },
+      );
+      if (!isLatest()) return;
+      setStatus(r.status);
+      setResult(r.result);
+      r.log.forEach(addLog);
       setStep(5);
     } catch (e) {
-      setError(`Veri alınamadı: ${(e as Error).message}`); setStep(-1);
+      if (isLatest()) { setError(`Veri alınamadı: ${(e as Error).message}`); setStep(-1); }
+    } finally {
+      if (isLatest()) inFlight.current = false;
     }
   }
 
@@ -149,8 +137,8 @@ export default function Panel({ province, current, settings, agri, profile, prod
 
   const crop = cropById(cropId);
   // Crops that are in their growing season today and suit this place: one click away when the chosen crop is out of season.
-  const inSeasonNow = CROPS.filter((c) => stageOn(c, new Date()).inSeason && suitability(c, province.climate.now).score >= 50).slice(0, 5);
-  const st = stageOn(crop, new Date());
+  const inSeasonNow = CROPS.filter((c) => stageOn(c, today).inSeason && suitability(c, province.climate.now).score >= 50).slice(0, 5);
+  const st = stageOn(crop, today);
   const running = step >= 0 && step < 5;
 
   return (
@@ -169,7 +157,8 @@ export default function Panel({ province, current, settings, agri, profile, prod
           )}
           {district?.status === "loading" && <p className="small muted">⏳ {district.name} ilçesinin 10 yıllık iklimi açılıyor…</p>}
           {district?.status === "error" && <p className="small bad-text">{district.name} ilçe iklimi alınamadı ({district.error}); il merkezi verisi gösteriliyor.</p>}
-          {district?.status === "ok" && <p className="small muted">İklim, su ve risk hesapları {district.name} ilçe merkezine göre (NASA POWER 2016–2025); üretim (TÜİK) il geneli.{district.coastal ? " Kıyı ilçesi: buharlaşma (ET₀) il merkezinden alındı." : ""}</p>}
+          {district?.status === "ok" && <p className="small muted">İklim, su ve risk hesapları {district.name} ilçe merkezine göre (NASA POWER 2016–2025); üretim (TÜİK) il geneli.{district.coastal
+            ? " Kıyı ilçesi: buharlaşma (ET₀) il merkezinden alındı." : ""}</p>}
           {current && <p className="muted">{current.temp.toFixed(1)}°C · {weatherText(current.code)} · Nem %{current.humidity} · Rüzgâr {current.wind} km/s</p>}
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Paneli kapat">✕</button>
@@ -197,7 +186,8 @@ export default function Panel({ province, current, settings, agri, profile, prod
       <div className="ptab" role="tabpanel" hidden={m.tab !== "su"}>
         {FEATURES.climateHistory && <HistoryCard insight={m.dashboard.history} history={province.history ?? null} place={district?.status === "ok" ? `${province.name} › ${district.name}` : province.name} />}
         {FEATURES.waterDrought && <WaterDroughtCard drought={m.dashboard.drought} alt={m.dashboard.alternatives} scenario={m.scenario} onPick={onSelectProduct} />}
-        {(FEATURES.agriRisk || FEATURES.sprayWindow) && <RiskCard report={m.dashboard.risks} spray={m.dashboard.spray} assessments={m.dashboard.assessments} operation={m.operation} onOperation={m.onOperation} cropName={profile && product ? profile.productSuitabilityMap[product]?.crop.name ?? null : null} />}
+        {(FEATURES.agriRisk || FEATURES.sprayWindow) && <RiskCard report={m.dashboard.risks} spray={m.dashboard.spray} assessments={m.dashboard.assessments}
+          operation={m.operation} onOperation={m.onOperation} cropName={profile && product ? profile.productSuitabilityMap[product]?.crop.name ?? null : null} />}
         {FEATURES.climateScenario ? <ScenarioSimulator climate={province.climate} scenario={m.scenario} onScenario={m.onScenario} result={m.dashboard.scenarioResult} /> : (
 
       <section className="card">
@@ -224,7 +214,8 @@ export default function Panel({ province, current, settings, agri, profile, prod
             <select value={method} onChange={(e) => setChosen({ crop: cropId, method: e.target.value as IrrigationMethod })}>
               {IRRIGATION_METHODS.map((k) => {
                 const r = loopIrr?.methods.find((x) => x.method === k);
-                return <option key={k} value={k} disabled={r ? !r.suitable : false}>{methodLabel(k)} (%{Math.round(RULES.irrigation.methods[k].efficiency * 100)}){k === loopIrr?.recommended ? " · önerilen" : r && !r.suitable ? " · uygun değil" : ""}</option>;
+                return <option key={k} value={k} disabled={r ? !r.suitable : false}>{methodLabel(k)} (%{Math.round(RULES.irrigation.methods[k].efficiency * 100)}){
+                  k === loopIrr?.recommended ? " · önerilen" : r && !r.suitable ? " · uygun değil" : ""}</option>;
               })}
             </select>
           </label>
@@ -236,7 +227,8 @@ export default function Panel({ province, current, settings, agri, profile, prod
             {inSeasonNow.length > 0 && <div className="chips">Şu an sezonda olan ürünler: {inSeasonNow.map((c) => <button key={c.id} className="chip" onClick={() => setCropId(c.id)}>{c.icon} {c.name}</button>)}</div>}
           </div>
         )}
-        <p className="muted small">Yer: <b>{placeLabel}</b> · Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{settings.apiKey ? "Yapay zekâ (Groq)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
+        <p className="muted small">Yer: <b>{placeLabel}</b> · Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{
+          settings.apiKey ? "Yapay zekâ (Groq)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
         <button className="primary" onClick={run} disabled={running}>{running ? "Döngü çalışıyor…" : "Otonom döngüyü çalıştır"}</button>
 
         {step >= 0 && (
@@ -252,7 +244,10 @@ export default function Panel({ province, current, settings, agri, profile, prod
         {result && step === 5 && (
           <div className="trace">
             <b>🧭 Analiz adımları</b>
-            <ol>{buildDecisionTrace({ province: result.ctx.il, weather: current, drought: m.dashboard.drought, comparison: m.dashboard.comparison, alternatives: result.trace.alternatives, risks: result.trace.risks, mode: result.out.mode, decisions: result.out.kararlar.length, crop: result.trace.crop }).map((t, i) => <li key={i} className="small">{t}</li>)}</ol>
+            <ol>{buildDecisionTrace({
+              province: result.ctx.il, weather: current, drought: m.dashboard.drought, comparison: m.dashboard.comparison, alternatives: result.trace.alternatives,
+              risks: result.trace.risks, mode: result.out.mode, decisions: result.out.kararlar.length, crop: result.trace.crop,
+            }).map((t, i) => <li key={i} className="small">{t}</li>)}</ol>
             <p className="small muted">Bu adımlar uygulamanın kullandığı veri ve hesaplardır; modelin iç düşünceleri değildir.</p>
           </div>
         )}
@@ -264,17 +259,24 @@ export default function Panel({ province, current, settings, agri, profile, prod
         <>
           <section className="card">
             {result.plan.days.every((d) => d.stage === "sezon dışı") ? (
-              <p className="offseason small"><b>{result.ctx.urun.ad} bu 16 günde sezon dışı:</b> sulama ve gübre planı yok (sıfır değil, gereksiz). Kararlar dönem dışı koruma ve hazırlık içindir. Sezonluk su ve verim karşılaştırması için Sulama Yöntemleri kartına bakın.</p>
+              <p className="offseason small"><b>{result.ctx.urun.ad} bu 16 günde sezon dışı:</b> sulama ve gübre planı yok (sıfır değil, gereksiz). Kararlar dönem dışı koruma ve hazırlık içindir.
+                Sezonluk su ve verim karşılaştırması için Sulama Yöntemleri kartına bakın.</p>
             ) : (
               <div className="kpis">
                 <div className="kpi"><span>Planlanan sulama (16 gün)</span><b>{Math.round(result.plan.totalGross)} m³/da</b><small>net {Math.round(result.plan.totalNet)} mm · {result.ctx.sulama.yontem}</small></div>
                 <div className="kpi"><span>Su tasarrufu (16 gün)</span><b>{Math.round(result.plan.savedM3PerHa / 10).toLocaleString("tr-TR")} m³/da</b><small>klasik salma sulamaya göre</small></div>
-                <div className="kpi"><span>Sulamazsanız verim kaybı</span><b>%{result.ctx.verim.withPlan > 0 ? Math.max(0, Math.round((1 - result.ctx.verim.rainfed / result.ctx.verim.withPlan) * 100)) : 0}</b><small>{(() => { const y = loopIrr?.methods.find((x) => x.method === method)?.yieldKgDa; return y != null ? `sezonluk tahmini verim ${y.toLocaleString("tr-TR")} kg/da` : "16 günlük su stresi (FAO-33)"; })()}</small></div>
-                <div className="kpi"><span>Azot önerisi</span><b>{(result.ctx.gubre.recommendKgHa / 10).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kg N/da</b><small>{result.ctx.gubre.bestDate ? `en uygun gün ${fmtDate(result.ctx.gubre.bestDate)}` : result.ctx.gubre.reason}</small></div>
+                <div className="kpi"><span>Sulamazsanız verim kaybı</span><b>%{result.ctx.verim.withPlan > 0 ? Math.max(0, Math.round((1 - result.ctx.verim.rainfed / result.ctx.verim.withPlan) * 100)) : 0}</b>
+                  <small>{(() => {
+                    const y = loopIrr?.methods.find((x) => x.method === method)?.yieldKgDa;
+                    return y != null ? `sezonluk tahmini verim ${y.toLocaleString("tr-TR")} kg/da` : "16 günlük su stresi (FAO-33)";
+                  })()}</small></div>
+                <div className="kpi"><span>Azot önerisi</span><b>{(result.ctx.gubre.recommendKgHa / 10).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kg N/da</b>
+                  <small>{result.ctx.gubre.bestDate ? `en uygun gün ${fmtDate(result.ctx.gubre.bestDate)}` : result.ctx.gubre.reason}</small></div>
               </div>
             )}
             <ForecastChart plan={result.plan} />
-            <p className="muted small">Veri: Open-Meteo {result.cached ? "(önbellek)" : "(canlı)"} {new Date(result.fetchedAt).toLocaleString("tr-TR")} · Toprak: {result.ctx.toprak.source}, {result.ctx.toprak.texture} (kil %{result.ctx.toprak.clay}, kum %{result.ctx.toprak.sand})</p>
+            <p className="muted small">Veri: Open-Meteo {result.cached ? "(önbellek)" : "(canlı)"} {new Date(result.fetchedAt).toLocaleString("tr-TR")} · Toprak: {
+              result.ctx.toprak.source}, {result.ctx.toprak.texture} (kil %{result.ctx.toprak.clay}, kum %{result.ctx.toprak.sand})</p>
           </section>
 
           <section className="card">
