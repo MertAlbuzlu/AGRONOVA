@@ -1,23 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CROPS, cropById } from "../data/crops";
-import { forecastYield, planFertilizer, planIrrigation, rankCrops, stageOn, suitability, type IrrigationPlan } from "../engine/engine";
+import { rankCrops, stageOn, suitability } from "../engine/engine";
 import { analyzeIrrigation, IRRIGATION_METHODS, methodLabel, type IrrigationMethod } from "../modules/irrigationAnalysisService";
 import { MONTH_NAMES } from "../domain/calendar";
-import { askAgent, buildContext, decideWithAI, decideWithRules, guard, type Context, type Decision, type Guarded } from "../ai/agent";
-import { forecast, soil, weatherText, type Current, type District, type Province } from "../services/live";
+import { askAgent, type Decision } from "../ai/agent";
+import { runAutonomousLoop, type DecisionStatus, type LoopResult } from "../ai/autonomousLoop";
+import { weatherText, type Current, type District, type Province } from "../services/live";
 import ForecastChart from "./ForecastChart";
 import ChatThread, { nowTime, type ThreadMessage } from "./ChatThread";
 import LocalAgri from "./LocalAgri";
 import { ProductSidebar } from "./ProductViews";
 import type { ProvinceProfile } from "../domain/profile";
-import { localShare, recommend, topByTon, type AgriData } from "../engine/planting";
+import type { AgriData } from "../engine/planting";
 import type { Settings } from "./SettingsDialog";
 import { FEATURES, RULES, type OperationType } from "../config/agriRules";
 import type { Dashboard } from "../modules/dashboard";
 import type { Scenario } from "../modules/climateScenarioService";
-import { buildDecisionTrace, type TraceCrop } from "../modules/aiAdvisorService";
-import { cropRisks, type RiskReport } from "../modules/agriRiskService";
-import { lowerWaterAlternatives, type AlternativesResult } from "../modules/waterDroughtService";
+import { buildDecisionTrace } from "../modules/aiAdvisorService";
 import { ComparisonPanel, RiskCard, ScenarioSimulator, WaterDroughtCard } from "./DecisionModules";
 import { IrrigationCard } from "./IrrigationCard";
 import { HistoryCard } from "./HistoryCard";
@@ -39,7 +38,7 @@ const STEP_INFO = [
   "Güvenlik kuralları: fiziksel ve yasal sınırlar kontrol ediliyor",
   "Otonomi seviyesine göre kararlar çiftçinin planına ekleniyor (tarla ekipmanına komut gönderilmez)",
 ];
-type Status = "bekliyor" | "uygulandı" | "reddedildi";
+type Status = DecisionStatus;
 interface LogEntry { time: string; text: string }
 
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) : "—");
@@ -68,7 +67,7 @@ export default function Panel({ province, current, settings, agri, profile, prod
   const [step, setStep] = useState(-1);
   const [error, setError] = useState<string | null>(null);
   // `trace`: water need, risks and alternatives of the loop's own crop, captured when it ran (not the panel's comparison set).
-  const [result, setResult] = useState<{ ctx: Context; plan: IrrigationPlan; out: Guarded; fetchedAt: string; cached: boolean; trace: { crop: TraceCrop | null; risks: RiskReport | null; alternatives: AlternativesResult | null } } | null>(null);
+  const [result, setResult] = useState<LoopResult | null>(null);
   const [status, setStatus] = useState<Status[]>([]);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [chat, setChat] = useState<ThreadMessage[]>([]);
@@ -78,57 +77,25 @@ export default function Panel({ province, current, settings, agri, profile, prod
 
   const addLog = (text: string) => setLog((l) => [{ time: new Date().toLocaleTimeString("tr-TR"), text }, ...l]);
 
+  // A second click before React re-renders the disabled button would start a second loop that overwrites the first.
+  const inFlight = useRef(false);
   async function run() {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setError(null); setResult(null); setChat([]);
-    const crop = cropById(cropId);
     try {
-      setStep(0);
-      const [fc, sl] = await Promise.all([forecast(province), soil(province)]);
-      setStep(1);
-      const st = stageOn(crop, new Date());
-      const now = suitability(crop, province.climate.now), fut = suitability(crop, province.climate.y2050);
-      // Real production beats the simplified climate model: if TÜİK shows the crop is grown here,
-      // lift today's suitability and keep only the model's 2050 change on top of it.
-      const local = agri ? localShare(agri, province.name, crop.id) : 0;
-      const evidence = local >= 1 ? 85 : local > 0 ? 70 : 0;
-      if (evidence > now.score) {
-        const delta = fut.score - now.score;
-        now.score = evidence;
-        now.limits = now.limits.filter((l) => l.includes("sulama"));
-        fut.score = Math.max(0, Math.min(100, evidence + delta));
-      }
-      const plan = planIrrigation(crop, sl, fc.data.days, fc.data.soilMoisture, "damla", RULES.irrigation.methods[method].efficiency);
-      const y = forecastYield(crop, now.score, plan);
-      const f = planFertilizer(crop, sl, y.potential, fc.data.days, st);
-      const month = new Date().getMonth() + 1;
-      const extra = agri ? {
-        ilUretimi: topByTon(agri, province.name, 8).map((c) => ({ urun: c.name, ton: Math.round(c.ton), turkiyePayi: +c.share.toFixed(1) })),
-        ekimOnerileri: recommend(agri, province.name, province.climate.now, province.climate.y2050, month).slice(0, 8).map((r) => ({ urun: r.crop.name, zaman: r.when, etiketler: r.tags, yeterlilik: r.selfPercent == null ? null : Math.round(r.selfPercent) })),
-      } : {};
-      const ctx = buildContext({ ...province, name: placeLabel }, crop, now, fut, { now: rankedNow, fut: rankedFut }, st, current, sl, plan, y, f, methodLabel(method), extra);
-      setStep(2);
-      let out, mode: "ai" | "kural" = "kural";
-      if (settings.apiKey) {
-        try { out = await decideWithAI(settings.apiKey, ctx); mode = "ai"; }
-        catch (e) { setError(`Yapay zekâ çağrısı başarısız, kural tabanlı motora geçildi: ${(e as Error).message}`); out = decideWithRules(ctx); }
-      } else out = decideWithRules(ctx);
-      setStep(3);
-      const g = guard(out, ctx, mode);
-      setStep(4);
-      // Level 3: auto-apply confident decisions; level 2: wait for approval; level 1: advisory only.
-      const s: Status[] = g.kararlar.map((d) => (settings.autonomy === 3 && d.guven >= 0.6 ? "uygulandı" : "bekliyor"));
-      setStatus(s);
-      const trace = {
-        crop: loopCatalog ? { name: crop.name, needMm: loopCatalog.waterBalance.requirement, effectiveRainMm: loopCatalog.waterBalance.effectiveRain, method: methodLabel(method), irrigationMm: plan.totalGross } : null,
-        risks: loopCatalog ? cropRisks(loopCatalog, fc.data.days) : null,
-        alternatives: loopCatalog && profile ? lowerWaterAlternatives(profile, loopCatalog.crop.key, m.dashboard.drought) : null,
-      };
-      setResult({ ctx, plan, out: g, fetchedAt: fc.fetchedAt, cached: fc.cached, trace });
-      g.kararlar.forEach((d, i) => s[i] === "uygulandı" && addLog(`Otomatik plana eklendi: ${d.baslik} (güven %${Math.round(d.guven * 100)})`));
-      g.duzeltmeler.forEach((x) => addLog(`Güvenlik düzeltmesi: ${x}`));
+      const r = await runAutonomousLoop(
+        { province, placeLabel, cropId, method, agri, current, ranked: { now: rankedNow, fut: rankedFut }, loopCatalog, profile, drought: m.dashboard.drought, apiKey: settings.apiKey, autonomy: settings.autonomy },
+        { onStep: setStep, onAiFallback: setError },
+      );
+      setStatus(r.status);
+      setResult(r.result);
+      r.log.forEach(addLog);
       setStep(5);
     } catch (e) {
       setError(`Veri alınamadı: ${(e as Error).message}`); setStep(-1);
+    } finally {
+      inFlight.current = false;
     }
   }
 
