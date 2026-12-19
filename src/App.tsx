@@ -104,10 +104,13 @@ export default function App() {
             <p className="card">İklim verisi hazırlanıyor.</p>
           </aside>
         ) : provinces && selected != null ? (
-          <Panel province={{ ...activeProvince!, climate: activeProvince!.climate! }} current={activeCurrent} settings={aiSettings} agri={agri}
-            district={dFeat ? { name: dFeat.name, status: districtStatus!, error: dc && "error" in dc ? dc.error : null, coastal: !!dClim?.et0FromProvince } : null} onClearDistrict={() => pickDistrict(null)}
-            districts={provDistricts?.map((d) => d.properties) ?? null} onDistrict={pickDistrict}
-            profile={profile} product={sel.product} onSelectProduct={(k) => dispatch({ type: "product", product: k })} onPlan={openPlan} layerInfo={layerInfo} onClose={() => setSelected(null)}
+          <Panel settings={aiSettings} layerInfo={layerInfo} onClose={() => setSelected(null)}
+            place={{
+              province: { ...activeProvince!, climate: activeProvince!.climate! }, current: activeCurrent,
+              district: dFeat ? { name: dFeat.name, status: districtStatus!, error: dc && "error" in dc ? dc.error : null, coastal: !!dClim?.et0FromProvince } : null, onClearDistrict: () => pickDistrict(null),
+              districts: provDistricts?.map((d) => d.properties) ?? null, onDistrict: pickDistrict,
+            }}
+            crop={{ agri, profile, product: sel.product, onSelectProduct: (k) => dispatch({ type: "product", product: k }), onPlan: openPlan }}
             modules={{ dashboard, tab: panelTab, onTab: setPanelTab, compareKeys, onCompareKeys: setCompareKeys, scenario, onScenario: setScenarioNow, operation, onOperation: setOperation }} />
         ) : (
           <aside className="panel intro">
@@ -119,11 +122,14 @@ export default function App() {
             <p className="muted small">Kaynaklar: TÜİK, Open-Meteo, NASA POWER, Dünya Bankası, ISRIC SoilGrids, FAO, geoBoundaries/OSM, Esri.</p>
           </aside>
         )}
-        <Assistant open={aiOpen} onClose={() => setAiOpen(false)} apiKey={aiKey} agri={agri} profile={profile} product={sel.product}
-          tab={aiTab} onTab={setAiTab} context={(texts) => ({ ...(provinces && agri ? withMentions(aiContext, texts, { provinces, profiles, weather: weather?.data ?? null, weatherCached: weather?.cached }, agri.catalog) : aiContext), ...(FEATURES.aiAdvisor ? dashboard.advisor : {}) })} onOpenSettings={() => setSettingsOpen(true)}
-          provinceNames={sortedNames} onProvince={(n) => setSelected(provinces!.findIndex((p) => p.name === n))}
-          districts={provDistricts?.map((d) => ({ id: d.properties.id, name: d.properties.name })) ?? null}
-          district={dFeat ? { id: dFeat.id, name: dFeat.name, status: districtStatus! } : null} onDistrict={pickDistrict} history={activeProvince?.history ?? null} />
+        <Assistant open={aiOpen} onClose={() => setAiOpen(false)} tab={aiTab} onTab={setAiTab}
+          ai={{ apiKey: aiKey, context: (texts) => ({ ...(provinces && agri ? withMentions(aiContext, texts, { provinces, profiles, weather: weather?.data ?? null, weatherCached: weather?.cached }, agri.catalog) : aiContext), ...(FEATURES.aiAdvisor ? dashboard.advisor : {}) }), onOpenSettings: () => setSettingsOpen(true) }}
+          crop={{ agri, profile, product: sel.product }}
+          place={{
+            provinceNames: sortedNames, onProvince: (n) => setSelected(provinces!.findIndex((p) => p.name === n)),
+            districts: provDistricts?.map((d) => ({ id: d.properties.id, name: d.properties.name })) ?? null,
+            district: dFeat ? { id: dFeat.id, name: dFeat.name, status: districtStatus! } : null, onDistrict: pickDistrict, history: activeProvince?.history ?? null,
+          }} />
       </main>
       {demo != null && <DemoBar step={demo} onStep={(i) => i >= 0 && demoStep(i)} onClose={() => { setDemo(null); setScenarioNow(BASE_SCENARIO); }} />}
       <SettingsDialog open={settingsOpen} value={settings} aiStatus={aiStatus} onAiStatus={setAiStatus} onClose={(s) => { setSettings(s); setSettingsOpen(false); }} />

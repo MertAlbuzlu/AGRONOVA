@@ -11,17 +11,16 @@ import { askAdvisor, type AdvisorContext } from "../modules/aiAdvisorService";
 const QUICK_PROMPTS = ["Bu ilde hangi iki ürün daha avantajlı?", "Su ihtiyacı daha düşük alternatifler neler?", "Önümüzdeki hafta ekim/ilaçlama için uygun mu?", "Önerdiğin ürünü hangi verilere göre seçtin?"];
 import { loadChatsAsync, newChatId, saveChatsAsync, titleOf, upsertChat, whenText, type SavedChat } from "../ai/chatStore";
 
-interface Props {
-  open: boolean;
-  onClose: () => void;
+/** AI connection and what the chat is told about the screen. */
+export interface AssistantAi {
   apiKey: string;
-  agri: AgriData | null;
-  profile: ProvinceProfile | null;
-  product: string | null;
-  tab: "plan" | "chat";
-  onTab: (t: "plan" | "chat") => void;
   context: (userTexts: string[]) => unknown; // screen data plus provinces/crops named in these messages, sent to the chat
   onOpenSettings: () => void;
+}
+/** Crop data and the selected product. */
+export interface AssistantCrop { agri: AgriData | null; profile: ProvinceProfile | null; product: string | null }
+/** The place pickers of the growing plan and the open place's history. */
+export interface AssistantPlace {
   provinceNames: string[]; // for the "Şehir" picker of the growing plan
   onProvince: (name: string) => void;
   // "İlçe" picker: the same district selection as the province panel (null list: no province selected yet)
@@ -30,10 +29,22 @@ interface Props {
   onDistrict?: (id: number | null) => void;
   history?: ClimateHistory | null; // 10-year history of the open place (district or province)
 }
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  tab: "plan" | "chat";
+  onTab: (t: "plan" | "chat") => void;
+  ai: AssistantAi;
+  crop: AssistantCrop;
+  place: AssistantPlace;
+}
 
 const STAGE_ICON: Record<string, string> = { "Toprak hazırlığı": "🚜", "Tohum / fide / fidan": "🌱", "Ekim / dikim": "🕳️", "Gübreleme": "🧪", "Sulama": "💧", "Bakım ve koruma": "🛡️", "Hasat": "🧺", "Depolama ve satış": "🏪" };
 
-export default function Assistant({ open, onClose, apiKey, agri, profile, product, tab, onTab, context, onOpenSettings, provinceNames, onProvince, districts = null, district = null, onDistrict, history = null }: Props) {
+export default function Assistant({ open, onClose, tab, onTab, ai, crop, place }: Props) {
+  const { apiKey, context, onOpenSettings } = ai;
+  const { agri, profile, product } = crop;
+  const { provinceNames, onProvince, districts = null, district = null, onDistrict, history = null } = place;
   const [cropKey, setCropKey] = useState<string | null>(product);
   const [plan, setPlan] = useState<GrowPlan | null>(null);
   const [busy, setBusy] = useState(false);

@@ -45,9 +45,17 @@ const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("tr-TR
 const TYPE_ICON: Record<Decision["tur"], string> = { sulama: "💧", gübre: "🧪", koruma: "🛡️", ürün: "🌱", izleme: "👁️" };
 
 export interface DistrictInfo { name: string; status: "loading" | "ok" | "error"; error: string | null; coastal?: boolean }
-export default function Panel({ province, current, settings, agri, profile, product, onSelectProduct, onPlan, layerInfo, onClose, modules: m, district = null, onClearDistrict, districts = null, onDistrict }: {
+/** The open place: province (or district centre), its live weather and the district picker. */
+export interface PanelPlace {
+  province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null;
   district?: DistrictInfo | null; onClearDistrict?: () => void; districts?: District[] | null; onDistrict?: (id: number | null) => void;
-  modules: ModuleProps; onPlan: (cropKey?: string) => void; layerInfo: React.ReactNode; province: Province & { climate: NonNullable<Province["climate"]> }; current: Current | null; settings: Settings; agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onClose: () => void }) {
+}
+/** Crop data and the selected product. */
+export interface PanelCrop { agri: AgriData | null; profile: ProvinceProfile | null; product: string | null; onSelectProduct: (k: string) => void; onPlan: (cropKey?: string) => void }
+export default function Panel({ place, crop: cropProps, settings, layerInfo, onClose, modules: m }: {
+  place: PanelPlace; crop: PanelCrop; settings: Settings; layerInfo: React.ReactNode; onClose: () => void; modules: ModuleProps }) {
+  const { province, current, district = null, onClearDistrict, districts = null, onDistrict } = place;
+  const { agri, profile, product, onSelectProduct, onPlan } = cropProps;
   const rankedNow = useMemo(() => rankCrops(province.climate.now), [province]);
   const rankedFut = useMemo(() => rankCrops(province.climate.y2050), [province]);
   const [cropId, setCropId] = useState(rankedNow[0].crop.id);

@@ -136,13 +136,14 @@ describe("other screens", () => {
     render("CheckBadge", h(CheckBadge, { check: { checked: 3, matched: 1, unmatched: ["%72", "480 kg/da"] } }));
   });
   it("province panel (all three tabs mounted) and with a district", () => {
-    const panelProps = { province: { ...prov("Van"), climate: prov("Van").climate }, current: weather, settings: { apiKey: "", autonomy: 2 as const }, agri, profile: pr, product: pr.top4Products[0], onSelectProduct: NOOP, onPlan: NOOP, layerInfo: null, onClose: NOOP,
+    const place = { province: { ...prov("Van"), climate: prov("Van").climate }, current: weather };
+    const panelProps = { place, crop: { agri, profile: pr, product: pr.top4Products[0], onSelectProduct: NOOP, onPlan: NOOP }, settings: { apiKey: "", autonomy: 2 as const }, layerInfo: null, onClose: NOOP,
       modules: { dashboard: d, tab: "urunler" as const, onTab: NOOP, compareKeys: defaultCompareKeys(pr), onCompareKeys: NOOP, scenario: { dT: 0, dP: 0 }, onScenario: NOOP, operation: "ilaclama" as const, onOperation: NOOP } };
     render("Panel", h(Panel, panelProps));
-    render("Panel+district", h(Panel, { ...panelProps, district: { name: "Erciş", status: "ok", error: null }, districts: [{ id: 1, name: "Erciş", pid: 64, province: "Van", lat: 39, lon: 43.3 }], onDistrict: NOOP, onClearDistrict: NOOP }));
+    render("Panel+district", h(Panel, { ...panelProps, place: { ...place, district: { name: "Erciş", status: "ok", error: null }, districts: [{ id: 1, name: "Erciş", pid: 64, province: "Van", lat: 39, lon: 43.3 }], onDistrict: NOOP, onClearDistrict: NOOP } }));
   });
   it("assistant drawer (plan tab and chat tab) and settings", () => {
-    for (const tab of ["plan", "chat"] as const) render(`Assistant ${tab}`, h(Assistant, { open: true, onClose: NOOP, apiKey: "", agri, profile: pr, product: pr.top4Products[0], tab, onTab: NOOP, context: () => ({}), onOpenSettings: NOOP, provinceNames: ["Van", "Konya"], onProvince: NOOP, districts: [{ id: 1, name: "Erciş" }], district: null, onDistrict: NOOP, history: prov("Van").history ?? null }));
+    for (const tab of ["plan", "chat"] as const) render(`Assistant ${tab}`, h(Assistant, { open: true, onClose: NOOP, tab, onTab: NOOP, ai: { apiKey: "", context: () => ({}), onOpenSettings: NOOP }, crop: { agri, profile: pr, product: pr.top4Products[0] }, place: { provinceNames: ["Van", "Konya"], onProvince: NOOP, districts: [{ id: 1, name: "Erciş" }], district: null, onDistrict: NOOP, history: prov("Van").history ?? null } }));
     render("SettingsDialog", h(SettingsDialog, { open: true, value: { apiKey: "", autonomy: 2 }, onClose: NOOP, aiStatus: { connected: true, source: "kayıtlı anahtar", error: null, model: "openai/gpt-oss-120b", models: ["openai/gpt-oss-120b"] }, onAiStatus: NOOP }));
   });
 });
