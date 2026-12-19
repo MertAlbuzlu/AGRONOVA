@@ -75,27 +75,35 @@ export default function Panel({ province, current, settings, agri, profile, prod
 
   useEffect(() => { setCropId(productEngine ?? rankedNow[0].crop.id); setResult(null); setStep(-1); setChat([]); setLog([]); }, [province.id]);
 
-  const addLog = (text: string) => setLog((l) => [{ time: new Date().toLocaleTimeString("tr-TR"), text }, ...l]);
-
   // A second click before React re-renders the disabled button would start a second loop that overwrites the first.
   const inFlight = useRef(false);
+  // Each run gets a token; switching province or district retires it, so a loop still running for the old place
+  // never writes its result into the new place's panel, and the new place can start its own loop at once.
+  const runToken = useRef(0);
+  useEffect(() => { runToken.current++; inFlight.current = false; }, [province.id]);
+
+  const addLog = (text: string) => setLog((l) => [{ time: new Date().toLocaleTimeString("tr-TR"), text }, ...l]);
+
   async function run() {
     if (inFlight.current) return;
     inFlight.current = true;
+    const token = ++runToken.current;
+    const isLatest = () => token === runToken.current;
     setError(null); setResult(null); setChat([]);
     try {
       const r = await runAutonomousLoop(
         { province, placeLabel, cropId, method, agri, current, ranked: { now: rankedNow, fut: rankedFut }, loopCatalog, profile, drought: m.dashboard.drought, apiKey: settings.apiKey, autonomy: settings.autonomy },
-        { onStep: setStep, onAiFallback: setError },
+        { onStep: (s) => { if (isLatest()) setStep(s); }, onAiFallback: (e) => { if (isLatest()) setError(e); } },
       );
+      if (!isLatest()) return;
       setStatus(r.status);
       setResult(r.result);
       r.log.forEach(addLog);
       setStep(5);
     } catch (e) {
-      setError(`Veri alınamadı: ${(e as Error).message}`); setStep(-1);
+      if (isLatest()) { setError(`Veri alınamadı: ${(e as Error).message}`); setStep(-1); }
     } finally {
-      inFlight.current = false;
+      if (isLatest()) inFlight.current = false;
     }
   }
 
