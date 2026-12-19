@@ -1,5 +1,5 @@
 // Saved AI conversations, kept on this computer (chats.json in the desktop app data folder, localStorage in a browser).
-import type { ThreadMessage } from "../components/ChatThread";
+import type { ThreadMessage } from "./chatTypes";
 
 export interface SavedChat { id: string; title: string; place?: string; updated: number; messages: ThreadMessage[] }
 
