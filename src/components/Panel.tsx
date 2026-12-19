@@ -157,7 +157,8 @@ export default function Panel({ place, crop: cropProps, settings, layerInfo, onC
           )}
           {district?.status === "loading" && <p className="small muted">⏳ {district.name} ilçesinin 10 yıllık iklimi açılıyor…</p>}
           {district?.status === "error" && <p className="small bad-text">{district.name} ilçe iklimi alınamadı ({district.error}); il merkezi verisi gösteriliyor.</p>}
-          {district?.status === "ok" && <p className="small muted">İklim, su ve risk hesapları {district.name} ilçe merkezine göre (NASA POWER 2016–2025); üretim (TÜİK) il geneli.{district.coastal ? " Kıyı ilçesi: buharlaşma (ET₀) il merkezinden alındı." : ""}</p>}
+          {district?.status === "ok" && <p className="small muted">İklim, su ve risk hesapları {district.name} ilçe merkezine göre (NASA POWER 2016–2025); üretim (TÜİK) il geneli.{district.coastal
+            ? " Kıyı ilçesi: buharlaşma (ET₀) il merkezinden alındı." : ""}</p>}
           {current && <p className="muted">{current.temp.toFixed(1)}°C · {weatherText(current.code)} · Nem %{current.humidity} · Rüzgâr {current.wind} km/s</p>}
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Paneli kapat">✕</button>
@@ -185,7 +186,8 @@ export default function Panel({ place, crop: cropProps, settings, layerInfo, onC
       <div className="ptab" role="tabpanel" hidden={m.tab !== "su"}>
         {FEATURES.climateHistory && <HistoryCard insight={m.dashboard.history} history={province.history ?? null} place={district?.status === "ok" ? `${province.name} › ${district.name}` : province.name} />}
         {FEATURES.waterDrought && <WaterDroughtCard drought={m.dashboard.drought} alt={m.dashboard.alternatives} scenario={m.scenario} onPick={onSelectProduct} />}
-        {(FEATURES.agriRisk || FEATURES.sprayWindow) && <RiskCard report={m.dashboard.risks} spray={m.dashboard.spray} assessments={m.dashboard.assessments} operation={m.operation} onOperation={m.onOperation} cropName={profile && product ? profile.productSuitabilityMap[product]?.crop.name ?? null : null} />}
+        {(FEATURES.agriRisk || FEATURES.sprayWindow) && <RiskCard report={m.dashboard.risks} spray={m.dashboard.spray} assessments={m.dashboard.assessments}
+          operation={m.operation} onOperation={m.onOperation} cropName={profile && product ? profile.productSuitabilityMap[product]?.crop.name ?? null : null} />}
         {FEATURES.climateScenario ? <ScenarioSimulator climate={province.climate} scenario={m.scenario} onScenario={m.onScenario} result={m.dashboard.scenarioResult} /> : (
 
       <section className="card">
@@ -212,7 +214,8 @@ export default function Panel({ place, crop: cropProps, settings, layerInfo, onC
             <select value={method} onChange={(e) => setChosen({ crop: cropId, method: e.target.value as IrrigationMethod })}>
               {IRRIGATION_METHODS.map((k) => {
                 const r = loopIrr?.methods.find((x) => x.method === k);
-                return <option key={k} value={k} disabled={r ? !r.suitable : false}>{methodLabel(k)} (%{Math.round(RULES.irrigation.methods[k].efficiency * 100)}){k === loopIrr?.recommended ? " · önerilen" : r && !r.suitable ? " · uygun değil" : ""}</option>;
+                return <option key={k} value={k} disabled={r ? !r.suitable : false}>{methodLabel(k)} (%{Math.round(RULES.irrigation.methods[k].efficiency * 100)}){
+                  k === loopIrr?.recommended ? " · önerilen" : r && !r.suitable ? " · uygun değil" : ""}</option>;
               })}
             </select>
           </label>
@@ -224,7 +227,8 @@ export default function Panel({ place, crop: cropProps, settings, layerInfo, onC
             {inSeasonNow.length > 0 && <div className="chips">Şu an sezonda olan ürünler: {inSeasonNow.map((c) => <button key={c.id} className="chip" onClick={() => setCropId(c.id)}>{c.icon} {c.name}</button>)}</div>}
           </div>
         )}
-        <p className="muted small">Yer: <b>{placeLabel}</b> · Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{settings.apiKey ? "Yapay zekâ (Groq)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
+        <p className="muted small">Yer: <b>{placeLabel}</b> · Evre: <b>{st.stage}</b>{st.inSeason ? ` (sezonun ${st.day}. günü, Kc ${st.kc.toFixed(2)})` : ""} · Mod: <b>{
+          settings.apiKey ? "Yapay zekâ (Groq)" : "Kural tabanlı"}</b> · Otonomi: <b>Seviye {settings.autonomy}</b></p>
         <button className="primary" onClick={run} disabled={running}>{running ? "Döngü çalışıyor…" : "Otonom döngüyü çalıştır"}</button>
 
         {step >= 0 && (
@@ -240,7 +244,10 @@ export default function Panel({ place, crop: cropProps, settings, layerInfo, onC
         {result && step === 5 && (
           <div className="trace">
             <b>🧭 Analiz adımları</b>
-            <ol>{buildDecisionTrace({ province: result.ctx.il, weather: current, drought: m.dashboard.drought, comparison: m.dashboard.comparison, alternatives: result.trace.alternatives, risks: result.trace.risks, mode: result.out.mode, decisions: result.out.kararlar.length, crop: result.trace.crop }).map((t, i) => <li key={i} className="small">{t}</li>)}</ol>
+            <ol>{buildDecisionTrace({
+              province: result.ctx.il, weather: current, drought: m.dashboard.drought, comparison: m.dashboard.comparison, alternatives: result.trace.alternatives,
+              risks: result.trace.risks, mode: result.out.mode, decisions: result.out.kararlar.length, crop: result.trace.crop,
+            }).map((t, i) => <li key={i} className="small">{t}</li>)}</ol>
             <p className="small muted">Bu adımlar uygulamanın kullandığı veri ve hesaplardır; modelin iç düşünceleri değildir.</p>
           </div>
         )}
@@ -252,17 +259,24 @@ export default function Panel({ place, crop: cropProps, settings, layerInfo, onC
         <>
           <section className="card">
             {result.plan.days.every((d) => d.stage === "sezon dışı") ? (
-              <p className="offseason small"><b>{result.ctx.urun.ad} bu 16 günde sezon dışı:</b> sulama ve gübre planı yok (sıfır değil, gereksiz). Kararlar dönem dışı koruma ve hazırlık içindir. Sezonluk su ve verim karşılaştırması için Sulama Yöntemleri kartına bakın.</p>
+              <p className="offseason small"><b>{result.ctx.urun.ad} bu 16 günde sezon dışı:</b> sulama ve gübre planı yok (sıfır değil, gereksiz). Kararlar dönem dışı koruma ve hazırlık içindir.
+                Sezonluk su ve verim karşılaştırması için Sulama Yöntemleri kartına bakın.</p>
             ) : (
               <div className="kpis">
                 <div className="kpi"><span>Planlanan sulama (16 gün)</span><b>{Math.round(result.plan.totalGross)} m³/da</b><small>net {Math.round(result.plan.totalNet)} mm · {result.ctx.sulama.yontem}</small></div>
                 <div className="kpi"><span>Su tasarrufu (16 gün)</span><b>{Math.round(result.plan.savedM3PerHa / 10).toLocaleString("tr-TR")} m³/da</b><small>klasik salma sulamaya göre</small></div>
-                <div className="kpi"><span>Sulamazsanız verim kaybı</span><b>%{result.ctx.verim.withPlan > 0 ? Math.max(0, Math.round((1 - result.ctx.verim.rainfed / result.ctx.verim.withPlan) * 100)) : 0}</b><small>{(() => { const y = loopIrr?.methods.find((x) => x.method === method)?.yieldKgDa; return y != null ? `sezonluk tahmini verim ${y.toLocaleString("tr-TR")} kg/da` : "16 günlük su stresi (FAO-33)"; })()}</small></div>
-                <div className="kpi"><span>Azot önerisi</span><b>{(result.ctx.gubre.recommendKgHa / 10).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kg N/da</b><small>{result.ctx.gubre.bestDate ? `en uygun gün ${fmtDate(result.ctx.gubre.bestDate)}` : result.ctx.gubre.reason}</small></div>
+                <div className="kpi"><span>Sulamazsanız verim kaybı</span><b>%{result.ctx.verim.withPlan > 0 ? Math.max(0, Math.round((1 - result.ctx.verim.rainfed / result.ctx.verim.withPlan) * 100)) : 0}</b>
+                  <small>{(() => {
+                    const y = loopIrr?.methods.find((x) => x.method === method)?.yieldKgDa;
+                    return y != null ? `sezonluk tahmini verim ${y.toLocaleString("tr-TR")} kg/da` : "16 günlük su stresi (FAO-33)";
+                  })()}</small></div>
+                <div className="kpi"><span>Azot önerisi</span><b>{(result.ctx.gubre.recommendKgHa / 10).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kg N/da</b>
+                  <small>{result.ctx.gubre.bestDate ? `en uygun gün ${fmtDate(result.ctx.gubre.bestDate)}` : result.ctx.gubre.reason}</small></div>
               </div>
             )}
             <ForecastChart plan={result.plan} />
-            <p className="muted small">Veri: Open-Meteo {result.cached ? "(önbellek)" : "(canlı)"} {new Date(result.fetchedAt).toLocaleString("tr-TR")} · Toprak: {result.ctx.toprak.source}, {result.ctx.toprak.texture} (kil %{result.ctx.toprak.clay}, kum %{result.ctx.toprak.sand})</p>
+            <p className="muted small">Veri: Open-Meteo {result.cached ? "(önbellek)" : "(canlı)"} {new Date(result.fetchedAt).toLocaleString("tr-TR")} · Toprak: {
+              result.ctx.toprak.source}, {result.ctx.toprak.texture} (kil %{result.ctx.toprak.clay}, kum %{result.ctx.toprak.sand})</p>
           </section>
 
           <section className="card">
